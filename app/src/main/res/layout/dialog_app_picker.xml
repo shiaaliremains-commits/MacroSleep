@@ -19,11 +19,25 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:text="اختر التطبيق"
+            android:text="اختر التطبيقات"
             android:textSize="20sp"
             android:fontFamily="sans-serif-medium"
             android:textStyle="bold"
             android:textColor="#FFFFFF" />
+
+        <TextView
+            android:id="@+id/btnClearApps"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="مسح"
+            android:textSize="13sp"
+            android:fontFamily="sans-serif-medium"
+            android:textColor="#FF453A"
+            android:paddingStart="10dp"
+            android:paddingEnd="10dp"
+            android:paddingTop="6dp"
+            android:paddingBottom="6dp"
+            android:layout_marginEnd="8dp" />
 
         <LinearLayout
             android:id="@+id/btnCloseDialog"
@@ -87,4 +101,18 @@
         android:divider="@null"
         android:dividerHeight="6dp"
         android:scrollbars="none" />
+
+    <Button
+        android:id="@+id/btnConfirmApps"
+        android:layout_width="match_parent"
+        android:layout_height="48dp"
+        android:layout_marginTop="12dp"
+        android:text="تأكيد الاختيار"
+        android:textSize="15sp"
+        android:textAllCaps="false"
+        android:fontFamily="sans-serif-medium"
+        android:textStyle="bold"
+        android:textColor="#FFFFFF"
+        android:background="@drawable/btn_ios_primary"
+        android:stateListAnimator="@null" />
 </LinearLayout>
