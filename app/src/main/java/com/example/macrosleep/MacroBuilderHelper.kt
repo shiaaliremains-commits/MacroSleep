@@ -17,6 +17,7 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.view.Window
+import android.view.animation.DecelerateInterpolator
 import android.view.animation.OvershootInterpolator
 import android.widget.*
 import com.google.android.material.button.MaterialButton
@@ -29,11 +30,7 @@ object MacroBuilderHelper {
 
     fun roundedBg(fill: Int, stroke: Int, radiusDp: Float, ctx: Activity): GradientDrawable {
         val d = ctx.resources.displayMetrics.density
-        return GradientDrawable().apply {
-            setColor(fill)
-            setStroke((1f * d).toInt(), stroke)
-            cornerRadius = radiusDp * d
-        }
+        return GradientDrawable().apply { setColor(fill); setStroke((1f * d).toInt(), stroke); cornerRadius = radiusDp * d }
     }
 
     fun format12(min: Int): String {
@@ -43,61 +40,57 @@ object MacroBuilderHelper {
         return String.format("%d:%02d %s", h12, m, suf)
     }
 
+    private fun animateDialogEnter(root: View, ctx: Activity) {
+        if (!AnimUtil.animationsEnabled(ctx)) return
+        root.alpha = 0f; root.translationY = 48f; root.scaleX = 0.96f; root.scaleY = 0.96f
+        root.animate().alpha(1f).translationY(0f).scaleX(1f).scaleY(1f).setDuration(280).setInterpolator(DecelerateInterpolator()).start()
+    }
+
     fun openBuilder(act: Activity, c: AppColors, existing: MacroRule?, onSaved: (MacroRule) -> Unit) {
         val dlg = Dialog(act)
         dlg.requestWindowFeature(Window.FEATURE_NO_TITLE)
         dlg.setContentView(R.layout.dialog_macro_builder)
         dlg.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
-        dlg.window?.setLayout((act.resources.displayMetrics.widthPixels * 0.94).toInt(), (act.resources.displayMetrics.heightPixels * 0.88).toInt())
+        val w = minOf((act.resources.displayMetrics.widthPixels * 0.94).toInt(), (560 * act.resources.displayMetrics.density).toInt())
+        dlg.window?.setLayout(w, (act.resources.displayMetrics.heightPixels * 0.88).toInt())
 
         val rule = existing?.copy(packages = existing.packages.toMutableList()) ?: MacroRule()
         var isSec = rule.isSecondsMode
         var sliderVal = if (isSec) rule.durationSeconds.coerceIn(3, 120) else (rule.durationSeconds / 60).coerceIn(1, 60)
 
-        val root = dlg.findViewById<LinearLayout>(R.id.builderRoot)
-        root.background = roundedBg(c.cardBg, c.border, 26f, act)
+        val root = dlg.findViewById<LinearLayout>(R.id.builderRoot).apply { background = roundedBg(c.cardBg, c.border, 24f, act) }
         val content = dlg.findViewById<LinearLayout>(R.id.builderContent)
 
-        val tvTitle = dlg.findViewById<TextView>(R.id.tvBuilderTitle).apply {
-            text = if (existing == null) "إنشاء قاعدة جديدة" else "تعديل القاعدة"
-            setTextColor(c.textPrimary)
+        dlg.findViewById<TextView>(R.id.tvBuilderTitle).apply {
+            text = if (existing == null) "إنشاء قاعدة جديدة" else "تعديل القاعدة"; setTextColor(c.textPrimary)
         }
-        val btnClose = dlg.findViewById<ImageView>(R.id.btnCloseBuilder).apply {
-            background = roundedBg(c.tonalSurface, Color.TRANSPARENT, 100f, act)
-            setColorFilter(c.textPrimary)
-            setOnClickListener { dlg.dismiss() }
+        dlg.findViewById<ImageView>(R.id.btnCloseBuilder).apply {
+            background = roundedBg(c.tonalSurface, Color.TRANSPARENT, 100f, act); setColorFilter(c.textPrimary)
+            AnimUtil.applyPress(this); setOnClickListener { dlg.dismiss() }
         }
 
         val etName = dlg.findViewById<EditText>(R.id.etRuleName).apply {
             setText(rule.name); setTextColor(c.textPrimary); setHintTextColor(c.textSecondary)
-            background = roundedBg(c.tonalSurface, c.border, 14f, act)
+            background = roundedBg(c.tonalSurface, c.border, 16f, act)
         }
-        listOf(R.id.lblBName, R.id.lblBApps, R.id.lblBTimer, R.id.lblBActions).forEach {
-            dlg.findViewById<TextView>(it).setTextColor(c.textSecondary)
-        }
-        listOf(R.id.lblBWarn, R.id.lblBSched, R.id.lblBCharge, R.id.lblBPause).forEach {
-            dlg.findViewById<TextView>(it).setTextColor(c.textPrimary)
-        }
+        listOf(R.id.lblBName, R.id.lblBApps, R.id.lblBTimer, R.id.lblBActions).forEach { dlg.findViewById<TextView>(it).setTextColor(c.textSecondary) }
+        listOf(R.id.lblBWarn, R.id.lblBSched, R.id.lblBCharge, R.id.lblBPause).forEach { dlg.findViewById<TextView>(it).setTextColor(c.textPrimary) }
 
-        val btnPickApps = dlg.findViewById<MaterialButton>(R.id.btnPickApps).apply {
+        dlg.findViewById<MaterialButton>(R.id.btnPickApps).apply {
             text = "اختر التطبيقات (${rule.packages.size})"
-            setBackgroundColor(c.accentContainer); setTextColor(c.onAccentContainer)
+            setBackgroundColor(c.accentContainer); setTextColor(c.onAccentContainer); AnimUtil.applyPress(this)
             setOnClickListener {
                 openAppPicker(act, c, rule.packages) { chosen ->
-                    rule.packages.clear(); rule.packages.addAll(chosen)
-                    text = "اختر التطبيقات (${rule.packages.size})"
+                    rule.packages.clear(); rule.packages.addAll(chosen); text = "اختر التطبيقات (${rule.packages.size})"
                 }
             }
         }
 
         val tvHero = dlg.findViewById<TextView>(R.id.tvBHeroTime).apply { setTextColor(c.textPrimary) }
         val holdSw = dlg.findViewById<IosHoldSwitch>(R.id.bHoldSwitch).apply {
-            setPalette(c.tonalSurface, c.cardBg, c.accent, c.textPrimary, c.textSecondary)
-            setSecondsMode(isSec, false)
+            setPalette(c.tonalSurface, c.cardBg, c.accent, c.textPrimary, c.textSecondary); setSecondsMode(isSec, false)
         }
-        val slider = dlg.findViewById<IosScrubSlider>(R.id.bSlider).apply {
-            setPalette(c.tonalSurface, c.accent)
-        }
+        val slider = dlg.findViewById<IosScrubSlider>(R.id.bSlider).apply { setPalette(c.tonalSurface, c.accent) }
 
         fun syncTimeUi() {
             slider.setConfig(if (isSec) 3 else 1, if (isSec) 120 else 60, sliderVal)
@@ -105,16 +98,16 @@ object MacroBuilderHelper {
         }
         syncTimeUi()
 
-        holdSw.onModeChanged = { sec -> isSec = sec; sliderVal = if (sec) 15 else 15; syncTimeUi() }
+        holdSw.onModeChanged = { sec -> isSec = sec; sliderVal = 15; syncTimeUi() }
         slider.onValueChanged = { v -> sliderVal = v; tvHero.text = if (isSec) "$v ثانية" else "$v دقيقة" }
         slider.onScrubStateChanged = { hold ->
-            tvHero.animate().scaleX(if (hold) 1.08f else 1f).scaleY(if (hold) 1.08f else 1f).setDuration(140).start()
+            tvHero.animate().scaleX(if (hold) 1.07f else 1f).scaleY(if (hold) 1.07f else 1f).setDuration(140).start()
             tvHero.setTextColor(if (hold) c.accent else c.textPrimary)
         }
 
         listOf(R.id.bChip5 to 5, R.id.bChip15 to 15, R.id.bChip30 to 30, R.id.bChip45 to 45).forEach { (id, mins) ->
             dlg.findViewById<Chip>(id).setOnClickListener {
-                isSec = false; holdSw.setSecondsMode(false, true); sliderVal = mins; syncTimeUi()
+                AnimUtil.tick(it); isSec = false; holdSw.setSecondsMode(false, true); sliderVal = mins; syncTimeUi()
             }
         }
 
@@ -125,8 +118,9 @@ object MacroBuilderHelper {
         val chkDnd = dlg.findViewById<Chip>(R.id.chkDnd).apply { isChecked = rule.actionDnd }
 
         val swWarn = dlg.findViewById<MaterialSwitch>(R.id.swBWarn).apply { isChecked = rule.warningEnabled }
+        val swPause = dlg.findViewById<MaterialSwitch>(R.id.swBPause).apply { isChecked = rule.pauseOnExit }
         val advCont = dlg.findViewById<LinearLayout>(R.id.advancedContainer)
-        val btnAdv = dlg.findViewById<TextView>(R.id.btnToggleAdvanced).apply {
+        dlg.findViewById<TextView>(R.id.btnToggleAdvanced).apply {
             setTextColor(c.accent)
             setOnClickListener {
                 TransitionManager.beginDelayedTransition(content)
@@ -137,11 +131,11 @@ object MacroBuilderHelper {
         }
 
         val schedRow = dlg.findViewById<LinearLayout>(R.id.bSchedTimes).apply { visibility = if (rule.useSchedule) View.VISIBLE else View.GONE }
-        val btnStart = dlg.findViewById<MaterialButton>(R.id.btnBStart).apply {
+        dlg.findViewById<MaterialButton>(R.id.btnBStart).apply {
             text = "من: ${format12(rule.startMin)}"; setBackgroundColor(c.tonalSurface); setTextColor(c.textPrimary)
             setOnClickListener { TimePickerDialog(act, { _, h, m -> rule.startMin = h * 60 + m; text = "من: ${format12(rule.startMin)}" }, rule.startMin / 60, rule.startMin % 60, false).show() }
         }
-        val btnEnd = dlg.findViewById<MaterialButton>(R.id.btnBEnd).apply {
+        dlg.findViewById<MaterialButton>(R.id.btnBEnd).apply {
             text = "إلى: ${format12(rule.endMin)}"; setBackgroundColor(c.tonalSurface); setTextColor(c.textPrimary)
             setOnClickListener { TimePickerDialog(act, { _, h, m -> rule.endMin = h * 60 + m; text = "إلى: ${format12(rule.endMin)}" }, rule.endMin / 60, rule.endMin % 60, false).show() }
         }
@@ -150,10 +144,9 @@ object MacroBuilderHelper {
             setOnCheckedChangeListener { _, on -> TransitionManager.beginDelayedTransition(content); schedRow.visibility = if (on) View.VISIBLE else View.GONE }
         }
         val swCharge = dlg.findViewById<MaterialSwitch>(R.id.swBCharge).apply { isChecked = rule.onlyCharging }
-        val swPause = dlg.findViewById<MaterialSwitch>(R.id.swBPause).apply { isChecked = rule.pauseOnExit }
 
-        val btnTest = dlg.findViewById<MaterialButton>(R.id.btnTestRule).apply {
-            setBackgroundColor(c.tonalSurface); setTextColor(c.textPrimary)
+        dlg.findViewById<MaterialButton>(R.id.btnTestRule).apply {
+            setBackgroundColor(c.tonalSurface); setTextColor(c.textPrimary); AnimUtil.applyPress(this)
             setOnClickListener {
                 val svc = MacroLockService.instance
                 if (svc == null || !MacroLockService.isConnected) {
@@ -171,30 +164,21 @@ object MacroBuilderHelper {
         }
 
         dlg.findViewById<MaterialButton>(R.id.btnSaveRule).apply {
-            setBackgroundColor(c.accent); setTextColor(c.onAccent)
+            setBackgroundColor(c.accent); setTextColor(c.onAccent); AnimUtil.applyPress(this)
             setOnClickListener {
                 val nameStr = etName.text.toString().trim().ifEmpty { "قاعدة نوم" }
-                if (rule.packages.isEmpty()) {
-                    Toast.makeText(act, "اختر تطبيقاً واحداً على الأقل", Toast.LENGTH_SHORT).show(); return@setOnClickListener
-                }
-                rule.name = nameStr
-                rule.isSecondsMode = isSec
+                if (rule.packages.isEmpty()) { Toast.makeText(act, "اختر تطبيقاً واحداً على الأقل", Toast.LENGTH_SHORT).show(); return@setOnClickListener }
+                rule.name = nameStr; rule.isSecondsMode = isSec
                 rule.durationSeconds = if (isSec) sliderVal else sliderVal * 60
-                rule.actionLock = chkLock.isChecked
-                rule.actionStopMedia = chkMedia.isChecked
-                rule.actionHome = chkHome.isChecked
-                rule.actionLowerVolume = chkVol.isChecked
-                rule.actionDnd = chkDnd.isChecked
-                rule.warningEnabled = swWarn.isChecked
-                rule.useSchedule = swSched.isChecked
-                rule.onlyCharging = swCharge.isChecked
-                rule.pauseOnExit = swPause.isChecked
-                onSaved(rule)
-                dlg.dismiss()
+                rule.actionLock = chkLock.isChecked; rule.actionStopMedia = chkMedia.isChecked
+                rule.actionHome = chkHome.isChecked; rule.actionLowerVolume = chkVol.isChecked; rule.actionDnd = chkDnd.isChecked
+                rule.warningEnabled = swWarn.isChecked; rule.pauseOnExit = swPause.isChecked
+                rule.useSchedule = swSched.isChecked; rule.onlyCharging = swCharge.isChecked
+                AnimUtil.tick(it); onSaved(rule); dlg.dismiss()
             }
         }
 
-        dlg.show()
+        dlg.show(); animateDialogEnter(root, act)
     }
 
     fun openAppPicker(act: Activity, c: AppColors, preselected: List<String>, onDone: (List<String>) -> Unit) {
@@ -202,22 +186,22 @@ object MacroBuilderHelper {
         dlg.requestWindowFeature(Window.FEATURE_NO_TITLE)
         dlg.setContentView(R.layout.dialog_app_picker)
         dlg.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
-        dlg.window?.setLayout((act.resources.displayMetrics.widthPixels * 0.92).toInt(), (act.resources.displayMetrics.heightPixels * 0.80).toInt())
+        val w = minOf((act.resources.displayMetrics.widthPixels * 0.92).toInt(), (540 * act.resources.displayMetrics.density).toInt())
+        dlg.window?.setLayout(w, (act.resources.displayMetrics.heightPixels * 0.80).toInt())
 
-        dlg.findViewById<LinearLayout>(R.id.dialogRoot).background = roundedBg(c.cardBg, c.border, 26f, act)
+        val root = dlg.findViewById<LinearLayout>(R.id.dialogRoot).apply { background = roundedBg(c.cardBg, c.border, 24f, act) }
         dlg.findViewById<TextView>(R.id.tvDialogTitle).setTextColor(c.textPrimary)
         dlg.findViewById<LinearLayout>(R.id.btnCloseDialog).apply {
-            background = roundedBg(c.tonalSurface, Color.TRANSPARENT, 100f, act)
-            setOnClickListener { dlg.dismiss() }
+            background = roundedBg(c.tonalSurface, Color.TRANSPARENT, 100f, act); AnimUtil.applyPress(this); setOnClickListener { dlg.dismiss() }
         }
         dlg.findViewById<ImageView>(R.id.ivCloseIcon).setColorFilter(c.textPrimary)
-        dlg.findViewById<LinearLayout>(R.id.searchContainer).background = roundedBg(c.tonalSurface, c.border, 14f, act)
+        dlg.findViewById<LinearLayout>(R.id.searchContainer).background = roundedBg(c.tonalSurface, c.border, 16f, act)
         val etSearch = dlg.findViewById<EditText>(R.id.etSearchApp).apply { setTextColor(c.textPrimary); setHintTextColor(c.textSecondary) }
         val progress = dlg.findViewById<ProgressBar>(R.id.progressApps)
         val listApps = dlg.findViewById<ListView>(R.id.listApps)
         val btnClear = dlg.findViewById<TextView>(R.id.btnClearApps).apply { setTextColor(c.error) }
         val btnConfirm = dlg.findViewById<Button>(R.id.btnConfirmApps).apply {
-            background = roundedBg(c.accent, Color.TRANSPARENT, 14f, act); setTextColor(c.onAccent)
+            background = roundedBg(c.accent, Color.TRANSPARENT, 16f, act); setTextColor(c.onAccent); AnimUtil.applyPress(this)
         }
 
         val temp = linkedSetOf<String>().apply { addAll(preselected) }
@@ -226,7 +210,7 @@ object MacroBuilderHelper {
 
         val allApps = mutableListOf<PickerAppItem>()
         val filtered = mutableListOf<PickerAppItem>()
-        val rowBg = roundedBg(c.tonalSurface, c.border, 14f, act)
+        val rowBg = roundedBg(c.tonalSurface, c.border, 16f, act)
         val adapter = object : BaseAdapter() {
             override fun getCount() = filtered.size
             override fun getItem(p: Int) = filtered[p]
@@ -238,10 +222,7 @@ object MacroBuilderHelper {
                 v.findViewById<ImageView>(R.id.ivAppIcon).setImageDrawable(it.icon)
                 v.findViewById<TextView>(R.id.tvAppName).apply { text = it.name; setTextColor(c.textPrimary) }
                 v.findViewById<TextView>(R.id.tvAppPkg).apply { text = it.packageName; setTextColor(c.textSecondary) }
-                v.findViewById<ImageView>(R.id.ivAppCheck).apply {
-                    setColorFilter(c.accent)
-                    visibility = if (it.packageName in temp) View.VISIBLE else View.GONE
-                }
+                v.findViewById<ImageView>(R.id.ivAppCheck).apply { setColorFilter(c.accent); visibility = if (it.packageName in temp) View.VISIBLE else View.GONE }
                 return v
             }
         }
@@ -249,6 +230,7 @@ object MacroBuilderHelper {
         listApps.setOnItemClickListener { _, v, p, _ ->
             val pkg = filtered[p].packageName
             if (pkg in temp) temp.remove(pkg) else temp.add(pkg)
+            AnimUtil.tick(v)
             v.findViewById<ImageView>(R.id.ivAppCheck).apply {
                 visibility = if (pkg in temp) View.VISIBLE else View.GONE
                 if (pkg in temp) { scaleX = 0.5f; scaleY = 0.5f; animate().scaleX(1f).scaleY(1f).setDuration(160).setInterpolator(OvershootInterpolator()).start() }
@@ -267,7 +249,7 @@ object MacroBuilderHelper {
                 adapter.notifyDataSetChanged()
             }
         })
-        dlg.show()
+        dlg.show(); animateDialogEnter(root, act)
 
         Thread {
             val loaded = act.packageManager.queryIntentActivities(Intent(Intent.ACTION_MAIN, null).addCategory(Intent.CATEGORY_LAUNCHER), 0)

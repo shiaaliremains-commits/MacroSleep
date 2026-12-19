@@ -12,6 +12,7 @@ import android.content.IntentFilter
 import android.media.AudioAttributes
 import android.media.AudioFocusRequest
 import android.media.AudioManager
+import android.os.BatteryManager
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -24,18 +25,19 @@ import java.util.Calendar
 
 class MacroLockService : AccessibilityService() {
 
+    enum class TimerState { INACTIVE, RUNNING, AUTO_PAUSED, MANUALLY_PAUSED, COMPLETED }
+
     companion object {
         @Volatile var isConnected = false
         @Volatile var lastDetectedPkg = ""
         @Volatile var instance: MacroLockService? = null
 
+        @Volatile var timerState = TimerState.INACTIVE
         @Volatile var activeRuleId = ""
         @Volatile var activeRuleName = ""
         @Volatile var activePkg = ""
         @Volatile var remainingSec = 0
         @Volatile var totalSec = 0
-        @Volatile var isPaused = false
-        @Volatile var isCounting = false
 
         private const val CHANNEL_ID = "macro_sleep_timer"
         private const val NOTIF_ID = 4041
@@ -53,13 +55,14 @@ class MacroLockService : AccessibilityService() {
     private var warnedForSession = false
     private var lastEventPackage = ""
     private var activeRuleObj: MacroRule? = null
+    private var screenOffAt = 0L
 
     private val actionReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             when (intent?.action) {
                 ACTION_EXTEND -> extendActiveTimer()
                 ACTION_CANCEL -> cancelActiveTimer(true)
-                ACTION_PAUSE_TOGGLE -> togglePauseTimer()
+                ACTION_PAUSE_TOGGLE -> toggleManualPause()
             }
         }
     }
@@ -68,25 +71,47 @@ class MacroLockService : AccessibilityService() {
         override fun run() {
             val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
             if (!pm.isInteractive) {
-                suppressedRuleId = ""
-                resetCountdown()
+                if (screenOffAt == 0L) screenOffAt = System.currentTimeMillis()
+                if (timerState == TimerState.RUNNING && activeRuleObj?.pauseOnExit == true) {
+                    timerState = TimerState.AUTO_PAUSED
+                } else if (timerState == TimerState.COMPLETED || activeRuleObj?.pauseOnExit == false) {
+                    resetToInactive()
+                }
                 isWatcherRunning = false
                 return
             }
 
+            if (screenOffAt > 0L) {
+                val offDuration = System.currentTimeMillis() - screenOffAt
+                screenOffAt = 0L
+                if (offDuration >= 120_000L && timerState != TimerState.MANUALLY_PAUSED) {
+                    suppressedRuleId = ""
+                    resetToInactive()
+                }
+            }
+
             val prefs = getSharedPreferences("MacroPrefs", Context.MODE_PRIVATE)
-            val globalEnabled = prefs.getBoolean("global_enabled", true)
-            if (!globalEnabled) {
-                resetCountdown()
+            if (!prefs.getBoolean("global_enabled", true)) {
+                resetToInactive()
                 handler.postDelayed(this, 1000)
                 return
             }
 
             val rules = MacroStorage.loadRules(applicationContext).filter { it.enabled && it.packages.isNotEmpty() }
             if (rules.isEmpty()) {
-                resetCountdown()
+                resetToInactive()
                 handler.postDelayed(this, 1000)
                 return
+            }
+
+            if (activeRuleObj != null) {
+                val latest = rules.find { it.id == activeRuleId }
+                if (latest == null) {
+                    resetToInactive()
+                } else {
+                    activeRuleObj = latest
+                    activeRuleName = latest.name
+                }
             }
 
             val (state, matchedRule, matchedPkg) = inspectRules(rules)
@@ -96,68 +121,88 @@ class MacroLockService : AccessibilityService() {
                     awayTicks = 0
                     val rule = matchedRule!!
                     if (suppressedRuleId == rule.id) {
-                        handler.postDelayed(this, 1000)
-                        return
+                        handler.postDelayed(this, 1000); return
                     }
 
-                    if (!isCounting || activeRuleId != rule.id) {
-                        startRuleCountdown(rule, matchedPkg)
-                    } else if (!isPaused) {
-                        remainingSec--
-                        if (rule.warningEnabled && !warnedForSession && remainingSec == rule.warningSeconds && remainingSec > 0) {
-                            warnedForSession = true
-                            val showWarn = prefs.getBoolean("notify_warning", true)
-                            if (showWarn) {
-                                try { Toast.makeText(applicationContext, "تحذير: سيُغلق ${rule.name} خلال ${remainingSec}ث", Toast.LENGTH_SHORT).show() } catch (_: Exception) {}
+                    when (timerState) {
+                        TimerState.INACTIVE, TimerState.COMPLETED -> {
+                            startRuleCountdown(rule, matchedPkg)
+                        }
+                        TimerState.AUTO_PAUSED -> {
+                            if (rule.id == activeRuleId) {
+                                timerState = TimerState.RUNNING
+                                activePkg = matchedPkg
+                                updateTimerNotification(rule, remainingSec)
+                                if (prefs.getBoolean("notify_start", true)) {
+                                    try { Toast.makeText(applicationContext, "${rule.name}: تم الاستئناف (${formatDuration(remainingSec)})", Toast.LENGTH_SHORT).show() } catch (_: Exception) {}
+                                }
+                            } else {
+                                startRuleCountdown(rule, matchedPkg)
                             }
                         }
-
-                        if (remainingSec <= 0) {
-                            val finishedPkg = activePkg
-                            resetCountdown()
-                            suppressedRuleId = ""
-                            executeRuleActions(rule, finishedPkg)
-                            isWatcherRunning = false
-                            return
-                        } else {
-                            updateTimerNotification(rule, remainingSec)
+                        TimerState.MANUALLY_PAUSED -> {
+                            activePkg = matchedPkg
+                        }
+                        TimerState.RUNNING -> {
+                            if (rule.id != activeRuleId && activeRuleObj?.pauseOnExit == false) {
+                                startRuleCountdown(rule, matchedPkg)
+                            } else if (rule.id == activeRuleId) {
+                                tickSecond(rule, prefs)
+                            }
                         }
                     }
                 }
                 ScreenState.SHADE_OR_OVERLAY -> {
                     awayTicks = 0
                     val rule = activeRuleObj
-                    if (isCounting && !isPaused && rule != null) {
-                        remainingSec--
-                        if (remainingSec <= 0) {
-                            val finishedPkg = activePkg
-                            resetCountdown()
-                            executeRuleActions(rule, finishedPkg)
-                            isWatcherRunning = false
-                            return
-                        } else {
-                            updateTimerNotification(rule, remainingSec)
-                        }
+                    if (timerState == TimerState.RUNNING && rule != null) {
+                        tickSecond(rule, prefs)
                     }
                 }
                 ScreenState.AWAY -> {
                     val rule = activeRuleObj
-                    if (rule != null && rule.pauseOnExit && isCounting) {
-                        isPaused = true
-                        updateTimerNotification(rule, remainingSec)
-                    } else {
-                        awayTicks++
-                        if (awayTicks >= 3) {
-                            if (isCounting && rule != null) {
-                                MacroStorage.addLog(applicationContext, ActivityLogItem(ruleName = rule.name, pkg = activePkg, timestamp = System.currentTimeMillis(), status = "skipped", detail = "تم الإلغاء بعد الخروج من التطبيق"))
+                    if (rule != null && (timerState == TimerState.RUNNING || timerState == TimerState.AUTO_PAUSED)) {
+                        if (rule.pauseOnExit) {
+                            if (timerState == TimerState.RUNNING) {
+                                timerState = TimerState.AUTO_PAUSED
+                                updateTimerNotification(rule, remainingSec)
                             }
-                            suppressedRuleId = ""
-                            resetCountdown()
+                        } else {
+                            val grace = prefs.getInt("grace_seconds", 3).coerceIn(1, 30)
+                            awayTicks++
+                            if (awayTicks >= grace) {
+                                MacroStorage.addLog(applicationContext, ActivityLogItem(ruleName = rule.name, pkg = activePkg, timestamp = System.currentTimeMillis(), status = "skipped", detail = "تم التصفير بعد الخروج من التطبيق"))
+                                suppressedRuleId = ""
+                                resetToInactive()
+                            }
                         }
+                    } else if (timerState == TimerState.COMPLETED) {
+                        awayTicks++
+                        if (awayTicks >= 4) resetToInactive()
                     }
                 }
             }
             handler.postDelayed(this, 1000)
+        }
+    }
+
+    private fun tickSecond(rule: MacroRule, prefs: android.content.SharedPreferences) {
+        remainingSec--
+        if (rule.warningEnabled && !warnedForSession && remainingSec == rule.warningSeconds && remainingSec > 0) {
+            warnedForSession = true
+            if (prefs.getBoolean("notify_warning", true)) {
+                try { Toast.makeText(applicationContext, "تحذير: سيُغلق ${rule.name} خلال ${remainingSec}ث", Toast.LENGTH_SHORT).show() } catch (_: Exception) {}
+            }
+        }
+        if (remainingSec <= 0) {
+            val finishedPkg = activePkg
+            timerState = TimerState.COMPLETED
+            remainingSec = 0
+            cancelNotification()
+            executeRuleActions(rule, finishedPkg)
+            handler.postDelayed({ if (timerState == TimerState.COMPLETED) resetToInactive() }, 4000)
+        } else {
+            updateTimerNotification(rule, remainingSec)
         }
     }
 
@@ -168,49 +213,55 @@ class MacroLockService : AccessibilityService() {
         activePkg = pkg
         totalSec = rule.durationSeconds.coerceAtLeast(3)
         remainingSec = totalSec
-        isPaused = false
-        isCounting = true
+        timerState = TimerState.RUNNING
         warnedForSession = false
         awayTicks = 0
 
         val prefs = getSharedPreferences("MacroPrefs", Context.MODE_PRIVATE)
-        val todayCount = prefs.getInt("triggers_today", 0) + 1
-        prefs.edit().putInt("triggers_today", todayCount).apply()
-
+        prefs.edit().putInt("triggers_today", prefs.getInt("triggers_today", 0) + 1).apply()
         updateTimerNotification(rule, remainingSec)
         if (prefs.getBoolean("notify_start", true)) {
             try { Toast.makeText(applicationContext, "${rule.name}: سيُقفل بعد ${formatDuration(totalSec)}", Toast.LENGTH_SHORT).show() } catch (_: Exception) {}
         }
     }
 
-    fun togglePauseTimer() {
-        if (!isCounting) return
-        isPaused = !isPaused
-        activeRuleObj?.let { updateTimerNotification(it, remainingSec) }
+    fun toggleManualPause() {
+        val rule = activeRuleObj ?: return
+        when (timerState) {
+            TimerState.RUNNING, TimerState.AUTO_PAUSED -> {
+                timerState = TimerState.MANUALLY_PAUSED
+                updateTimerNotification(rule, remainingSec)
+            }
+            TimerState.MANUALLY_PAUSED -> {
+                timerState = TimerState.RUNNING
+                updateTimerNotification(rule, remainingSec)
+            }
+            else -> {}
+        }
     }
 
     fun extendActiveTimer() {
-        if (!isCounting) return
-        val add = if (activeRuleObj?.isSecondsMode == true) 60 else 300
+        val rule = activeRuleObj ?: return
+        if (timerState == TimerState.INACTIVE || timerState == TimerState.COMPLETED) return
+        val add = if (rule.isSecondsMode) 60 else 300
         remainingSec += add
         totalSec = maxOf(totalSec, remainingSec)
-        activeRuleObj?.let { updateTimerNotification(it, remainingSec) }
+        updateTimerNotification(rule, remainingSec)
         try { Toast.makeText(applicationContext, "تم التمديد +${if (add == 60) "1 د" else "5 د"}", Toast.LENGTH_SHORT).show() } catch (_: Exception) {}
     }
 
     fun cancelActiveTimer(suppress: Boolean) {
         val rule = activeRuleObj
-        if (isCounting && rule != null) {
+        if (timerState != TimerState.INACTIVE && rule != null) {
             MacroStorage.addLog(applicationContext, ActivityLogItem(ruleName = rule.name, pkg = activePkg, timestamp = System.currentTimeMillis(), status = "skipped", detail = "تم الإلغاء يدوياً"))
         }
         if (suppress && rule != null) suppressedRuleId = rule.id
-        resetCountdown()
+        resetToInactive()
     }
 
     private fun executeRuleActions(rule: MacroRule, pkg: String) {
         val prefs = getSharedPreferences("MacroPrefs", Context.MODE_PRIVATE)
         prefs.edit().putInt("completed_sessions", prefs.getInt("completed_sessions", 0) + 1).apply()
-
         if (rule.actionStopMedia) pauseMediaPlayback()
         if (rule.actionLowerVolume) lowerMediaVolume()
         if (rule.actionDnd) enableDoNotDisturb()
@@ -221,35 +272,21 @@ class MacroLockService : AccessibilityService() {
             var ok = true
             if (rule.actionLock) {
                 val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
-                if (pm.isInteractive && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                    ok = performGlobalAction(GLOBAL_ACTION_LOCK_SCREEN)
-                }
+                if (pm.isInteractive && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) ok = performGlobalAction(GLOBAL_ACTION_LOCK_SCREEN)
             }
-            MacroStorage.addLog(
-                applicationContext,
-                ActivityLogItem(
-                    ruleName = rule.name,
-                    pkg = pkg,
-                    timestamp = System.currentTimeMillis(),
-                    status = if (ok) "success" else "error",
-                    detail = if (ok) "تم التنفيذ بنجاح" else "تعذر تنفيذ القفل"
-                )
-            )
+            MacroStorage.addLog(applicationContext, ActivityLogItem(ruleName = rule.name, pkg = pkg, timestamp = System.currentTimeMillis(), status = if (ok) "success" else "error", detail = if (ok) "اكتمل المؤقت وتم التنفيذ" else "تعذر قفل الشاشة"))
         }, delay)
     }
 
     private fun inspectRules(rules: List<MacroRule>): Triple<ScreenState, MacroRule?, String> {
         val visiblePkgs = mutableListOf<String>()
         var shadeOpen = false
-
         try {
             val winList = windows
             if (winList != null && winList.isNotEmpty()) {
                 for (win in winList) {
                     val pkg = win.root?.packageName?.toString()
-                    if (pkg != null && isShadeOrOverlay(pkg) && (win.isActive || win.isFocused)) {
-                        shadeOpen = true
-                    }
+                    if (pkg != null && isShadeOrOverlay(pkg) && (win.isActive || win.isFocused)) shadeOpen = true
                 }
                 val rootPkg = rootInActiveWindow?.packageName?.toString()
                 if (rootPkg != null && isShadeOrOverlay(rootPkg)) shadeOpen = true
@@ -258,10 +295,7 @@ class MacroLockService : AccessibilityService() {
                 for (win in winList) {
                     if (win.type == AccessibilityWindowInfo.TYPE_APPLICATION) {
                         val pkg = win.root?.packageName?.toString() ?: continue
-                        if (!isShadeOrOverlay(pkg)) {
-                            lastDetectedPkg = pkg
-                            visiblePkgs.add(pkg)
-                        }
+                        if (!isShadeOrOverlay(pkg)) { lastDetectedPkg = pkg; visiblePkgs.add(pkg) }
                     }
                 }
                 if (rootPkg != null && !isShadeOrOverlay(rootPkg) && rootPkg !in visiblePkgs) visiblePkgs.add(rootPkg)
@@ -276,9 +310,13 @@ class MacroLockService : AccessibilityService() {
             } else if (lastEventPackage.isNotEmpty()) {
                 if (isShadeOrOverlay(lastEventPackage)) return Triple(ScreenState.SHADE_OR_OVERLAY, null, "")
                 visiblePkgs.add(lastEventPackage)
-            } else {
-                return Triple(ScreenState.SHADE_OR_OVERLAY, null, "")
-            }
+            } else return Triple(ScreenState.SHADE_OR_OVERLAY, null, "")
+        }
+
+        val activeMatch = rules.find { it.id == activeRuleId && conditionsMet(it) && visiblePkgs.any { p -> p in it.packages } }
+        if (activeMatch != null) {
+            val matchedPkg = visiblePkgs.first { it in activeMatch.packages }
+            return Triple(ScreenState.MATCHED, activeMatch, matchedPkg)
         }
 
         for (rule in rules) {
@@ -293,13 +331,11 @@ class MacroLockService : AccessibilityService() {
     private fun conditionsMet(rule: MacroRule): Boolean {
         if (rule.onlyCharging) {
             val bm = registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
-            val status = bm?.getIntExtra(android.os.BatteryManager.EXTRA_STATUS, -1) ?: -1
-            val charging = status == android.os.BatteryManager.BATTERY_STATUS_CHARGING || status == android.os.BatteryManager.BATTERY_STATUS_FULL
-            if (!charging) return false
+            val s = bm?.getIntExtra(BatteryManager.EXTRA_STATUS, -1) ?: -1
+            if (s != BatteryManager.BATTERY_STATUS_CHARGING && s != BatteryManager.BATTERY_STATUS_FULL) return false
         }
         val cal = Calendar.getInstance()
-        val dow = cal.get(Calendar.DAY_OF_WEEK) - 1
-        if ((rule.daysMask and (1 shl dow)) == 0) return false
+        if ((rule.daysMask and (1 shl (cal.get(Calendar.DAY_OF_WEEK) - 1))) == 0) return false
         if (rule.useSchedule && rule.startMin != rule.endMin) {
             val now = cal.get(Calendar.HOUR_OF_DAY) * 60 + cal.get(Calendar.MINUTE)
             val ok = if (rule.startMin < rule.endMin) now in rule.startMin until rule.endMin else (now >= rule.startMin || now < rule.endMin)
@@ -314,8 +350,7 @@ class MacroLockService : AccessibilityService() {
             am.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_MEDIA_PAUSE))
             am.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_MEDIA_PAUSE))
             if (am.isMusicActive) {
-                val req = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
-                    .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).build()).build()
+                val req = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN).setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).build()).build()
                 am.requestAudioFocus(req)
                 handler.postDelayed({ try { am.abandonAudioFocusRequest(req) } catch (_: Exception) {} }, 400)
             }
@@ -325,8 +360,7 @@ class MacroLockService : AccessibilityService() {
     private fun lowerMediaVolume() {
         try {
             val am = getSystemService(Context.AUDIO_SERVICE) as AudioManager
-            val max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
-            val target = (max * 0.15).toInt().coerceAtLeast(0)
+            val target = (am.getStreamMaxVolume(AudioManager.STREAM_MUSIC) * 0.15).toInt().coerceAtLeast(0)
             if (am.getStreamVolume(AudioManager.STREAM_MUSIC) > target) am.setStreamVolume(AudioManager.STREAM_MUSIC, target, 0)
         } catch (_: Exception) {}
     }
@@ -356,7 +390,7 @@ class MacroLockService : AccessibilityService() {
         ensureWatcherRunning()
     }
 
-    override fun onUnbind(intent: Intent?): Boolean { isConnected = false; instance = null; resetCountdown(); return super.onUnbind(intent) }
+    override fun onUnbind(intent: Intent?): Boolean { isConnected = false; instance = null; resetToInactive(); return super.onUnbind(intent) }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         val pkg = event?.packageName?.toString()
@@ -378,7 +412,13 @@ class MacroLockService : AccessibilityService() {
     private fun updateTimerNotification(rule: MacroRule, secsLeft: Int) {
         try {
             val extLabel = if (rule.isSecondsMode) "+1 د" else "+5 د"
-            val pauseLabel = if (isPaused) "استئناف" else "إيقاف مؤقت"
+            val isP = timerState == TimerState.AUTO_PAUSED || timerState == TimerState.MANUALLY_PAUSED
+            val pauseLabel = if (isP) "استئناف" else "إيقاف مؤقت"
+            val stateTitle = when (timerState) {
+                TimerState.AUTO_PAUSED -> "متوقف بانتظار التطبيق"
+                TimerState.MANUALLY_PAUSED -> "متوقف يدوياً"
+                else -> formatDuration(secsLeft)
+            }
             val extPi = PendingIntent.getBroadcast(this, 1, Intent(ACTION_EXTEND).setPackage(packageName), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
             val pausePi = PendingIntent.getBroadcast(this, 3, Intent(ACTION_PAUSE_TOGGLE).setPackage(packageName), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
             val cancelPi = PendingIntent.getBroadcast(this, 2, Intent(ACTION_CANCEL).setPackage(packageName), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
@@ -386,8 +426,8 @@ class MacroLockService : AccessibilityService() {
             val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
             val notif = Notification.Builder(this, CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_launcher_foreground)
-                .setContentTitle("${rule.name}  •  ${if (isPaused) "متوقف مؤقتاً" else formatDuration(secsLeft)}")
-                .setContentText("تطبيق نشط: ${activePkg.substringAfterLast('.')}")
+                .setContentTitle("${rule.name}  •  $stateTitle")
+                .setContentText("متبقي: ${formatDuration(secsLeft)}")
                 .addAction(Notification.Action.Builder(null, pauseLabel, pausePi).build())
                 .addAction(Notification.Action.Builder(null, extLabel, extPi).build())
                 .addAction(Notification.Action.Builder(null, "إلغاء", cancelPi).build())
@@ -401,14 +441,18 @@ class MacroLockService : AccessibilityService() {
         else { val m = totalSec / 60; val s = totalSec % 60; if (s == 0) "$m دقيقة" else "$m د و $s ث" }
     }
 
-    private fun resetCountdown() {
-        isCounting = false; isPaused = false; remainingSec = 0; totalSec = 0; activeRuleId = ""; activeRuleName = ""; activeRuleObj = null; awayTicks = 0
+    private fun cancelNotification() {
         try { (getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).cancel(NOTIF_ID) } catch (_: Exception) {}
     }
 
-    override fun onInterrupt() { isConnected = false; resetCountdown(); isWatcherRunning = false; handler.removeCallbacks(watcherRunnable) }
+    private fun resetToInactive() {
+        timerState = TimerState.INACTIVE; remainingSec = 0; totalSec = 0; activeRuleId = ""; activeRuleName = ""; activeRuleObj = null; awayTicks = 0
+        cancelNotification()
+    }
+
+    override fun onInterrupt() { isConnected = false; resetToInactive(); isWatcherRunning = false; handler.removeCallbacks(watcherRunnable) }
     override fun onDestroy() {
-        super.onDestroy(); isConnected = false; instance = null; resetCountdown(); isWatcherRunning = false; handler.removeCallbacks(watcherRunnable)
+        super.onDestroy(); isConnected = false; instance = null; resetToInactive(); isWatcherRunning = false; handler.removeCallbacks(watcherRunnable)
         try { unregisterReceiver(actionReceiver) } catch (_: Exception) {}
     }
 }

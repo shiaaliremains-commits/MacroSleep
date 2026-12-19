@@ -24,7 +24,7 @@ data class MacroRule(
     var endMin: Int = 7 * 60,
     var daysMask: Int = 127,
     var onlyCharging: Boolean = false,
-    var pauseOnExit: Boolean = false
+    var pauseOnExit: Boolean = true
 )
 
 data class ActivityLogItem(
@@ -54,40 +54,15 @@ object MacroStorage {
 
     fun loadRules(ctx: Context): MutableList<MacroRule> {
         val prefs = ctx.getSharedPreferences(PREF, Context.MODE_PRIVATE)
-        val raw = prefs.getString("rules_json", null)
-        if (raw == null) {
-            val migrated = mutableListOf<MacroRule>()
-            val oldMulti = prefs.getString("target_packages", "") ?: ""
-            val oldSingle = prefs.getString("target_package", "") ?: ""
-            val pkgs = if (oldMulti.isNotEmpty()) oldMulti.split(',').filter { it.isNotEmpty() }.toMutableList()
-            else if (oldSingle.isNotEmpty()) mutableListOf(oldSingle) else mutableListOf()
-
-            if (pkgs.isNotEmpty()) {
-                migrated.add(
-                    MacroRule(
-                        name = "القاعدة الرئيسية",
-                        packages = pkgs,
-                        durationSeconds = prefs.getInt("duration_seconds", 600),
-                        isSecondsMode = prefs.getBoolean("is_seconds_mode", false),
-                        enabled = prefs.getBoolean("is_enabled", true),
-                        actionStopMedia = prefs.getBoolean("pause_audio", true),
-                        useSchedule = prefs.getBoolean("use_schedule", false),
-                        startMin = prefs.getInt("schedule_start", 23 * 60),
-                        endMin = prefs.getInt("schedule_end", 7 * 60)
-                    )
-                )
-            }
-            saveRules(ctx, migrated)
-            return migrated
-        }
+        val raw = prefs.getString("rules_json", null) ?: return mutableListOf()
         val list = mutableListOf<MacroRule>()
         try {
             val arr = JSONArray(raw)
             for (i in 0 until arr.length()) {
                 val o = arr.getJSONObject(i)
-                val pkgsArr = o.optJSONArray("packages") ?: JSONArray()
+                val pa = o.optJSONArray("packages") ?: JSONArray()
                 val pkgs = mutableListOf<String>()
-                for (j in 0 until pkgsArr.length()) pkgs.add(pkgsArr.getString(j))
+                for (j in 0 until pa.length()) pkgs.add(pa.getString(j))
                 list.add(
                     MacroRule(
                         id = o.optString("id", UUID.randomUUID().toString()),
@@ -108,7 +83,7 @@ object MacroStorage {
                         endMin = o.optInt("endMin", 7 * 60),
                         daysMask = o.optInt("daysMask", 127),
                         onlyCharging = o.optBoolean("onlyCharging", false),
-                        pauseOnExit = o.optBoolean("pauseOnExit", false)
+                        pauseOnExit = o.optBoolean("pauseOnExit", true)
                     )
                 )
             }
@@ -120,28 +95,17 @@ object MacroStorage {
         val arr = JSONArray()
         for (r in rules) {
             val o = JSONObject()
-            o.put("id", r.id)
-            o.put("name", r.name)
-            val pa = JSONArray()
-            r.packages.forEach { pa.put(it) }
-            o.put("packages", pa)
-            o.put("durationSeconds", r.durationSeconds)
-            o.put("isSecondsMode", r.isSecondsMode)
-            o.put("enabled", r.enabled)
-            o.put("warningEnabled", r.warningEnabled)
-            o.put("warningSeconds", r.warningSeconds)
-            o.put("actionLock", r.actionLock)
-            o.put("actionStopMedia", r.actionStopMedia)
-            o.put("actionHome", r.actionHome)
-            o.put("actionLowerVolume", r.actionLowerVolume)
-            o.put("actionDnd", r.actionDnd)
-            o.put("useSchedule", r.useSchedule)
-            o.put("startMin", r.startMin)
-            o.put("endMin", r.endMin)
-            o.put("daysMask", r.daysMask)
-            o.put("onlyCharging", r.onlyCharging)
-            o.put("pauseOnExit", r.pauseOnExit)
-            arr.put(o)
+            o.put("id", r.id); o.put("name", r.name)
+            val pa = JSONArray(); r.packages.forEach { pa.put(it) }
+            o.put("packages", pa); o.put("durationSeconds", r.durationSeconds)
+            o.put("isSecondsMode", r.isSecondsMode); o.put("enabled", r.enabled)
+            o.put("warningEnabled", r.warningEnabled); o.put("warningSeconds", r.warningSeconds)
+            o.put("actionLock", r.actionLock); o.put("actionStopMedia", r.actionStopMedia)
+            o.put("actionHome", r.actionHome); o.put("actionLowerVolume", r.actionLowerVolume)
+            o.put("actionDnd", r.actionDnd); o.put("useSchedule", r.useSchedule)
+            o.put("startMin", r.startMin); o.put("endMin", r.endMin)
+            o.put("daysMask", r.daysMask); o.put("onlyCharging", r.onlyCharging)
+            o.put("pauseOnExit", r.pauseOnExit); arr.put(o)
         }
         ctx.getSharedPreferences(PREF, Context.MODE_PRIVATE).edit().putString("rules_json", arr.toString()).apply()
     }
@@ -153,67 +117,49 @@ object MacroStorage {
             val arr = JSONArray(raw)
             for (i in 0 until arr.length()) {
                 val o = arr.getJSONObject(i)
-                list.add(
-                    ActivityLogItem(
-                        id = o.optString("id"),
-                        ruleName = o.optString("ruleName"),
-                        pkg = o.optString("pkg"),
-                        timestamp = o.optLong("timestamp"),
-                        status = o.optString("status"),
-                        detail = o.optString("detail")
-                    )
-                )
+                list.add(ActivityLogItem(o.optString("id"), o.optString("ruleName"), o.optString("pkg"), o.optLong("timestamp"), o.optString("status"), o.optString("detail")))
             }
         } catch (_: Exception) {}
         return list
     }
 
     fun addLog(ctx: Context, item: ActivityLogItem) {
-        val list = loadLogs(ctx)
-        list.add(0, item)
-        while (list.size > 50) list.removeAt(list.size - 1)
+        val list = loadLogs(ctx); list.add(0, item)
+        while (list.size > 60) list.removeAt(list.size - 1)
         val arr = JSONArray()
         for (l in list) {
-            val o = JSONObject()
-            o.put("id", l.id)
-            o.put("ruleName", l.ruleName)
-            o.put("pkg", l.pkg)
-            o.put("timestamp", l.timestamp)
-            o.put("status", l.status)
-            o.put("detail", l.detail)
-            arr.put(o)
+            arr.put(JSONObject().apply {
+                put("id", l.id); put("ruleName", l.ruleName); put("pkg", l.pkg)
+                put("timestamp", l.timestamp); put("status", l.status); put("detail", l.detail)
+            })
         }
         ctx.getSharedPreferences(PREF, Context.MODE_PRIVATE).edit().putString("logs_json", arr.toString()).apply()
     }
 
-    fun clearLogs(ctx: Context) {
-        ctx.getSharedPreferences(PREF, Context.MODE_PRIVATE).edit().putString("logs_json", "[]").apply()
-    }
+    fun clearLogs(ctx: Context) { ctx.getSharedPreferences(PREF, Context.MODE_PRIVATE).edit().putString("logs_json", "[]").apply() }
 
     fun presets(): List<PresetTemplate> = listOf(
         PresetTemplate("yt_night", "يوتيوب الليلي", "إيقاف الصوت وقفل الشاشة تلقائياً", 20 * 60, false, listOf("com.google.android.youtube"), true, false, false, true),
         PresetTemplate("podcast", "مؤقت البودكاست والصوتيات", "خفض الصوت تدريجياً ثم الإيقاف", 30 * 60, false, listOf("com.spotify.music", "com.google.android.apps.youtube.music"), true, false, true, true),
-        PresetTemplate("tiktok", "حد تيك توك اليومي", "خروج للشاشة الرئيسية وقفل بعد انتهاء المهلة", 15 * 60, false, listOf("com.zhiliaoapp.musically", "com.ss.android.ugc.trill"), true, true, false, true),
+        PresetTemplate("tiktok", "حد تيك توك اليومي", "خروج للشاشة الرئيسية وقفل بعد المهلة", 15 * 60, false, listOf("com.zhiliaoapp.musically", "com.ss.android.ugc.trill"), true, true, false, true),
         PresetTemplate("reels", "تهدئة السوشيال ميديا", "تحديد وقت إنستغرام وتصفح الليل", 15 * 60, false, listOf("com.instagram.android"), true, false, false, true),
         PresetTemplate("quick_test", "اختبار سريع (10 ثواني)", "للتجربة الفورية والتأكد من عمل القفل", 10, true, listOf("com.google.android.youtube"), false, false, false, true)
     )
 
     fun exportBackupJson(ctx: Context): String {
         val prefs = ctx.getSharedPreferences(PREF, Context.MODE_PRIVATE)
-        val o = JSONObject()
-        o.put("rules", JSONArray(prefs.getString("rules_json", "[]") ?: "[]"))
-        o.put("global_enabled", prefs.getBoolean("global_enabled", true))
-        return o.toString()
+        return JSONObject().apply {
+            put("rules", JSONArray(prefs.getString("rules_json", "[]") ?: "[]"))
+            put("global_enabled", prefs.getBoolean("global_enabled", true))
+        }.toString()
     }
 
     fun importBackupJson(ctx: Context, json: String): Boolean {
         return try {
             val o = JSONObject(json)
-            val rules = o.getJSONArray("rules")
             ctx.getSharedPreferences(PREF, Context.MODE_PRIVATE).edit()
-                .putString("rules_json", rules.toString())
-                .putBoolean("global_enabled", o.optBoolean("global_enabled", true))
-                .apply()
+                .putString("rules_json", o.getJSONArray("rules").toString())
+                .putBoolean("global_enabled", o.optBoolean("global_enabled", true)).apply()
             true
         } catch (_: Exception) { false }
     }

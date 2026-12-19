@@ -9,8 +9,8 @@ android {
         applicationId = "com.example.macrosleep"
         minSdk = 28
         targetSdk = 34
-        versionCode = 7
-        versionName = "7.0"
+        versionCode = 8
+        versionName = "8.0"
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
