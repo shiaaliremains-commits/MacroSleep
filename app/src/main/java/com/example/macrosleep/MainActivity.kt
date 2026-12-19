@@ -21,14 +21,9 @@ import android.view.animation.DecelerateInterpolator
 import android.view.animation.OvershootInterpolator
 import android.widget.*
 
-data class AppItem(
-    val name: String,
-    val packageName: String,
-    val icon: Drawable
-)
+data class AppItem(val name: String, val packageName: String, val icon: Drawable)
 
 class MainActivity : Activity() {
-
     private var selectedPackage = ""
     private var selectedAppName = ""
     private var isDarkMode = true
@@ -36,7 +31,6 @@ class MainActivity : Activity() {
     private var currentSliderValue = 10
 
     private lateinit var rootScroll: ScrollView
-    private lateinit var mainContainer: LinearLayout
     private lateinit var tvTitle: TextView
     private lateinit var tvSubtitle: TextView
     private lateinit var btnThemeToggle: LinearLayout
@@ -79,7 +73,6 @@ class MainActivity : Activity() {
         setContentView(R.layout.activity_main)
 
         rootScroll = findViewById(R.id.rootScroll)
-        mainContainer = findViewById(R.id.mainContainer)
         tvTitle = findViewById(R.id.tvTitle)
         tvSubtitle = findViewById(R.id.tvSubtitle)
         btnThemeToggle = findViewById(R.id.btnThemeToggle)
@@ -124,34 +117,27 @@ class MainActivity : Activity() {
 
         val totalSeconds = prefs.getInt("duration_seconds", 600)
         isSecondsMode = prefs.getBoolean("is_seconds_mode", totalSeconds < 60)
-        currentSliderValue = if (isSecondsMode) {
-            totalSeconds.coerceIn(3, 120)
-        } else {
-            (totalSeconds / 60).coerceIn(1, 60)
-        }
-
+        currentSliderValue = if (isSecondsMode) totalSeconds.coerceIn(3, 120) else (totalSeconds / 60).coerceIn(1, 60)
         switchEnable.isChecked = prefs.getBoolean("is_enabled", false)
         switchToast.isChecked = prefs.getBoolean("show_toast", true)
 
         updateSelectedAppUI()
         applyTheme()
-        configureSliderForMode(animateIndicator = false)
-        runEntranceAnimation()
+        configureSliderForMode(false)
+        listOf(cardPermission, cardApp, cardTimer, cardControl).forEachIndexed { idx, c ->
+            c.alpha = 0f; c.translationY = 36f
+            c.animate().alpha(1f).translationY(0f).setStartDelay((idx * 65).toLong()).setDuration(320).setInterpolator(DecelerateInterpolator()).start()
+        }
 
         btnThemeToggle.setOnClickListener {
-            it.animate().scaleX(0.9f).scaleY(0.9f).setDuration(90).withEndAction {
-                it.animate().scaleX(1f).scaleY(1f).setDuration(140).start()
-            }.start()
+            it.animate().scaleX(0.9f).scaleY(0.9f).setDuration(90).withEndAction { it.animate().scaleX(1f).scaleY(1f).setDuration(140).start() }.start()
             isDarkMode = !isDarkMode
             prefs.edit().putBoolean("is_dark_mode", isDarkMode).apply()
             applyTheme()
         }
 
         btnOpenAppInfo.setOnClickListener {
-            val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
-                data = Uri.fromParts("package", packageName, null)
-            }
-            startActivity(intent)
+            startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply { data = Uri.fromParts("package", packageName, null) })
         }
 
         btnOpenAccessibility.setOnClickListener {
@@ -160,80 +146,34 @@ class MainActivity : Activity() {
         }
 
         cardApp.setOnClickListener {
-            it.animate().scaleX(0.97f).scaleY(0.97f).setDuration(80).withEndAction {
-                it.animate().scaleX(1f).scaleY(1f).setDuration(120).start()
-            }.start()
+            it.animate().scaleX(0.97f).scaleY(0.97f).setDuration(80).withEndAction { it.animate().scaleX(1f).scaleY(1f).setDuration(120).start() }.start()
             showAppPickerDialog()
         }
 
-        tabSeconds.setOnClickListener {
-            if (!isSecondsMode) {
-                isSecondsMode = true
-                currentSliderValue = 15
-                configureSliderForMode(animateIndicator = true)
-            }
-        }
+        tabSeconds.setOnClickListener { if (!isSecondsMode) { isSecondsMode = true; currentSliderValue = 15; configureSliderForMode(true) } }
+        tabMinutes.setOnClickListener { if (isSecondsMode) { isSecondsMode = false; currentSliderValue = 10; configureSliderForMode(true) } }
 
-        tabMinutes.setOnClickListener {
-            if (isSecondsMode) {
-                isSecondsMode = false
-                currentSliderValue = 10
-                configureSliderForMode(animateIndicator = true)
-            }
-        }
-
-        scrubSlider.onValueChanged = { newValue ->
-            currentSliderValue = newValue
-            updateHeroTimeText()
-        }
-
+        scrubSlider.onValueChanged = { v -> currentSliderValue = v; updateHeroTimeText() }
         scrubSlider.onScrubStateChanged = { holding ->
-            val targetScale = if (holding) 1.09f else 1.0f
-            tvHeroTime.animate()
-                .scaleX(targetScale)
-                .scaleY(targetScale)
-                .setDuration(160)
-                .setInterpolator(OvershootInterpolator(1.2f))
-                .start()
-            tvHeroTime.setTextColor(
-                if (holding) Color.parseColor("#0A84FF")
-                else if (isDarkMode) Color.WHITE else Color.parseColor("#111111")
-            )
+            val s = if (holding) 1.09f else 1.0f
+            tvHeroTime.animate().scaleX(s).scaleY(s).setDuration(160).setInterpolator(OvershootInterpolator(1.2f)).start()
+            tvHeroTime.setTextColor(if (holding) Color.parseColor("#0A84FF") else if (isDarkMode) Color.WHITE else Color.parseColor("#111111"))
         }
 
         btnMinus.setOnClickListener {
             val min = if (isSecondsMode) 3 else 1
-            if (currentSliderValue > min) {
-                currentSliderValue--
-                scrubSlider.setValue(currentSliderValue)
-                updateHeroTimeText()
-                popHeroText()
-            }
+            if (currentSliderValue > min) { currentSliderValue--; scrubSlider.setValue(currentSliderValue); updateHeroTimeText(); popHeroText() }
         }
-
         btnPlus.setOnClickListener {
             val max = if (isSecondsMode) 120 else 60
-            if (currentSliderValue < max) {
-                currentSliderValue++
-                scrubSlider.setValue(currentSliderValue)
-                updateHeroTimeText()
-                popHeroText()
-            }
+            if (currentSliderValue < max) { currentSliderValue++; scrubSlider.setValue(currentSliderValue); updateHeroTimeText(); popHeroText() }
         }
 
-        switchEnable.setOnCheckedChangeListener { _, isChecked ->
-            prefs.edit().putBoolean("is_enabled", isChecked).apply()
-        }
-
-        switchToast.setOnCheckedChangeListener { _, isChecked ->
-            prefs.edit().putBoolean("show_toast", isChecked).apply()
-        }
+        switchEnable.setOnCheckedChangeListener { _, isChecked -> prefs.edit().putBoolean("is_enabled", isChecked).apply() }
+        switchToast.setOnCheckedChangeListener { _, isChecked -> prefs.edit().putBoolean("show_toast", isChecked).apply() }
 
         btnSave.setOnClickListener {
-            it.animate().scaleX(0.96f).scaleY(0.96f).setDuration(80).withEndAction {
-                it.animate().scaleX(1f).scaleY(1f).setDuration(140).setInterpolator(OvershootInterpolator(1.4f)).start()
-            }.start()
-
+            it.animate().scaleX(0.96f).scaleY(0.96f).setDuration(80).withEndAction { it.animate().scaleX(1f).scaleY(1f).setDuration(140).setInterpolator(OvershootInterpolator(1.4f)).start() }.start()
             val totalSecs = if (isSecondsMode) currentSliderValue else currentSliderValue * 60
             prefs.edit().apply {
                 putString("target_package", selectedPackage)
@@ -249,67 +189,30 @@ class MainActivity : Activity() {
         }
     }
 
-    override fun onResume() {
-        super.onResume()
-        updatePermissionUI()
-    }
-
-    private fun runEntranceAnimation() {
-        val cards = listOf(cardPermission, cardApp, cardTimer, cardControl)
-        cards.forEachIndexed { idx, card ->
-            card.alpha = 0f
-            card.translationY = 36f
-            card.animate()
-                .alpha(1f)
-                .translationY(0f)
-                .setStartDelay((idx * 65).toLong())
-                .setDuration(320)
-                .setInterpolator(DecelerateInterpolator())
-                .start()
-        }
-    }
+    override fun onResume() { super.onResume(); updatePermissionUI() }
 
     private fun popHeroText() {
-        tvHeroTime.animate().scaleX(1.06f).scaleY(1.06f).setDuration(80).withEndAction {
-            tvHeroTime.animate().scaleX(1f).scaleY(1f).setDuration(120).start()
-        }.start()
+        tvHeroTime.animate().scaleX(1.06f).scaleY(1.06f).setDuration(80).withEndAction { tvHeroTime.animate().scaleX(1f).scaleY(1f).setDuration(120).start() }.start()
     }
 
-    private fun configureSliderForMode(animateIndicator: Boolean) {
-        if (isSecondsMode) {
-            scrubSlider.setConfig(3, 120, currentSliderValue)
-        } else {
-            scrubSlider.setConfig(1, 60, currentSliderValue)
-        }
-        updateHeroTimeText()
-        updateSegmentTabColors()
-
+    private fun configureSliderForMode(animate: Boolean) {
+        if (isSecondsMode) scrubSlider.setConfig(3, 120, currentSliderValue) else scrubSlider.setConfig(1, 60, currentSliderValue)
+        updateHeroTimeText(); updateSegmentTabColors()
         segmentContainer.post {
             val tabW = (segmentContainer.width - segmentContainer.paddingLeft - segmentContainer.paddingRight) / 2
             val lp = segmentIndicator.layoutParams
-            if (lp.width != tabW) {
-                lp.width = tabW
-                segmentIndicator.layoutParams = lp
-            }
-            val targetTab = if (isSecondsMode) tabSeconds else tabMinutes
-            val targetTx = targetTab.left.toFloat()
-            if (animateIndicator) {
-                segmentIndicator.animate()
-                    .translationX(targetTx)
-                    .setDuration(240)
-                    .setInterpolator(OvershootInterpolator(0.95f))
-                    .start()
-            } else {
-                segmentIndicator.translationX = targetTx
-            }
+            if (lp.width != tabW) { lp.width = tabW; segmentIndicator.layoutParams = lp }
+            val tx = (if (isSecondsMode) tabSeconds else tabMinutes).left.toFloat()
+            if (animate) segmentIndicator.animate().translationX(tx).setDuration(240).setInterpolator(OvershootInterpolator(0.95f)).start()
+            else segmentIndicator.translationX = tx
         }
     }
 
     private fun updateSegmentTabColors() {
-        val activeColor = if (isDarkMode) Color.WHITE else Color.parseColor("#111111")
-        val inactiveColor = if (isDarkMode) Color.parseColor("#AEAEB2") else Color.parseColor("#636366")
-        tabSeconds.setTextColor(if (isSecondsMode) activeColor else inactiveColor)
-        tabMinutes.setTextColor(if (!isSecondsMode) activeColor else inactiveColor)
+        val active = if (isDarkMode) Color.WHITE else Color.parseColor("#111111")
+        val inactive = if (isDarkMode) Color.parseColor("#AEAEB2") else Color.parseColor("#636366")
+        tabSeconds.setTextColor(if (isSecondsMode) active else inactive)
+        tabMinutes.setTextColor(if (!isSecondsMode) active else inactive)
     }
 
     private fun updateHeroTimeText() {
@@ -320,11 +223,7 @@ class MainActivity : Activity() {
         tvSelectedApp.text = selectedAppName
         if (selectedPackage.isNotEmpty()) {
             tvSelectedPkg.text = selectedPackage
-            try {
-                ivSelectedAppIcon.setImageDrawable(packageManager.getApplicationIcon(selectedPackage))
-            } catch (_: Exception) {
-                ivSelectedAppIcon.setImageResource(R.mipmap.ic_launcher)
-            }
+            try { ivSelectedAppIcon.setImageDrawable(packageManager.getApplicationIcon(selectedPackage)) } catch (_: Exception) { ivSelectedAppIcon.setImageResource(R.mipmap.ic_launcher) }
         } else {
             tvSelectedPkg.text = "اضغط هنا لاختيار التطبيق"
             ivSelectedAppIcon.setImageResource(R.mipmap.ic_launcher)
@@ -333,13 +232,8 @@ class MainActivity : Activity() {
 
     private fun isAccessibilityEnabled(): Boolean {
         val expected = ComponentName(this, MacroLockService::class.java)
-        val enabledServices = Settings.Secure.getString(
-            contentResolver,
-            Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
-        ) ?: return false
-        return enabledServices.split(':').any {
-            ComponentName.unflattenFromString(it) == expected
-        }
+        val enabled = Settings.Secure.getString(contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES) ?: return false
+        return enabled.split(':').any { ComponentName.unflattenFromString(it) == expected }
     }
 
     private fun updatePermissionUI() {
@@ -363,45 +257,26 @@ class MainActivity : Activity() {
         val subText = if (isDarkMode) Color.parseColor("#8E8E93") else Color.parseColor("#636366")
         val cardBg = if (isDarkMode) R.drawable.card_glass_dark else R.drawable.card_glass_light
         val pillBg = if (isDarkMode) R.drawable.pill_dark else R.drawable.pill_light
-        val secBtnBg = if (isDarkMode) R.drawable.btn_ios_secondary_dark else R.drawable.btn_ios_secondary_light
 
         rootScroll.setBackgroundResource(if (isDarkMode) R.drawable.bg_dark else R.drawable.bg_light)
-        tvTitle.setTextColor(mainText)
-        tvSubtitle.setTextColor(subText)
-
+        tvTitle.setTextColor(mainText); tvSubtitle.setTextColor(subText)
         btnThemeToggle.setBackgroundResource(pillBg)
         ivThemeIcon.setImageResource(if (isDarkMode) R.drawable.ic_sun else R.drawable.ic_moon)
-
-        cardPermission.setBackgroundResource(cardBg)
-        tvPermissionHint.setTextColor(subText)
-        btnOpenAppInfo.setBackgroundResource(secBtnBg)
+        cardPermission.setBackgroundResource(cardBg); tvPermissionHint.setTextColor(subText)
+        btnOpenAppInfo.setBackgroundResource(if (isDarkMode) R.drawable.btn_ios_secondary_dark else R.drawable.btn_ios_secondary_light)
         btnOpenAppInfo.setTextColor(mainText)
-
-        cardApp.setBackgroundResource(cardBg)
-        tvLabelApp.setTextColor(subText)
-        tvSelectedApp.setTextColor(mainText)
-        tvSelectedPkg.setTextColor(subText)
-        ivChevronApp.setColorFilter(subText)
-
-        cardTimer.setBackgroundResource(cardBg)
-        tvLabelTimer.setTextColor(subText)
+        cardApp.setBackgroundResource(cardBg); tvLabelApp.setTextColor(subText)
+        tvSelectedApp.setTextColor(mainText); tvSelectedPkg.setTextColor(subText); ivChevronApp.setColorFilter(subText)
+        cardTimer.setBackgroundResource(cardBg); tvLabelTimer.setTextColor(subText)
         segmentContainer.setBackgroundResource(if (isDarkMode) R.drawable.segment_container_dark else R.drawable.segment_container_light)
         segmentIndicator.setBackgroundResource(if (isDarkMode) R.drawable.segment_active_dark else R.drawable.segment_active_light)
         updateSegmentTabColors()
-
-        btnMinus.setBackgroundResource(pillBg)
-        btnMinus.setTextColor(mainText)
-        btnPlus.setBackgroundResource(pillBg)
-        btnPlus.setTextColor(mainText)
-        tvHeroTime.setTextColor(mainText)
-        tvSliderHint.setTextColor(subText)
-        scrubSlider.setDarkMode(isDarkMode)
-
+        btnMinus.setBackgroundResource(pillBg); btnMinus.setTextColor(mainText)
+        btnPlus.setBackgroundResource(pillBg); btnPlus.setTextColor(mainText)
+        tvHeroTime.setTextColor(mainText); tvSliderHint.setTextColor(subText); scrubSlider.setDarkMode(isDarkMode)
         cardControl.setBackgroundResource(cardBg)
-        tvLabelEnable.setTextColor(mainText)
-        tvMacroStatus.setTextColor(subText)
-        tvLabelToast.setTextColor(mainText)
-        tvToastHint.setTextColor(subText)
+        tvLabelEnable.setTextColor(mainText); tvMacroStatus.setTextColor(subText)
+        tvLabelToast.setTextColor(mainText); tvToastHint.setTextColor(subText)
     }
 
     private fun showAppPickerDialog() {
@@ -409,10 +284,7 @@ class MainActivity : Activity() {
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
         dialog.setContentView(R.layout.dialog_app_picker)
         dialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
-        dialog.window?.setLayout(
-            (resources.displayMetrics.widthPixels * 0.92).toInt(),
-            (resources.displayMetrics.heightPixels * 0.78).toInt()
-        )
+        dialog.window?.setLayout((resources.displayMetrics.widthPixels * 0.92).toInt(), (resources.displayMetrics.heightPixels * 0.78).toInt())
 
         val dialogRoot = dialog.findViewById<LinearLayout>(R.id.dialogRoot)
         val tvDialogTitle = dialog.findViewById<TextView>(R.id.tvDialogTitle)
@@ -430,90 +302,48 @@ class MainActivity : Activity() {
         dialogRoot.setBackgroundResource(if (isDarkMode) R.drawable.dialog_bg_dark else R.drawable.dialog_bg_light)
         tvDialogTitle.setTextColor(mainText)
         btnCloseDialog.setBackgroundResource(if (isDarkMode) R.drawable.pill_dark else R.drawable.pill_light)
-        ivCloseIcon.setColorFilter(mainText)
-        searchContainer.setBackgroundResource(rowBg)
-        etSearchApp.setTextColor(mainText)
-
+        ivCloseIcon.setColorFilter(mainText); searchContainer.setBackgroundResource(rowBg); etSearchApp.setTextColor(mainText)
         btnCloseDialog.setOnClickListener { dialog.dismiss() }
 
         val allApps = mutableListOf<AppItem>()
         val filteredApps = mutableListOf<AppItem>()
-
         val adapter = object : BaseAdapter() {
-            override fun getCount(): Int = filteredApps.size
-            override fun getItem(position: Int): AppItem = filteredApps[position]
-            override fun getItemId(position: Int): Long = position.toLong()
-            override fun getView(position: Int, convertView: View?, parent: ViewGroup?): View {
-                val view = convertView ?: LayoutInflater.from(this@MainActivity)
-                    .inflate(R.layout.item_app, parent, false)
-                val itemRoot = view.findViewById<LinearLayout>(R.id.itemRoot)
-                val ivIcon = view.findViewById<ImageView>(R.id.ivAppIcon)
-                val tvName = view.findViewById<TextView>(R.id.tvAppName)
-                val tvPkg = view.findViewById<TextView>(R.id.tvAppPkg)
-                val ivCheck = view.findViewById<ImageView>(R.id.ivAppCheck)
-
-                val item = filteredApps[position]
-                itemRoot.setBackgroundResource(rowBg)
-                ivIcon.setImageDrawable(item.icon)
-                tvName.text = item.name
-                tvName.setTextColor(mainText)
-                tvPkg.text = item.packageName
-                tvPkg.setTextColor(subText)
-                ivCheck.visibility = if (item.packageName == selectedPackage) View.VISIBLE else View.GONE
-                return view
+            override fun getCount() = filteredApps.size
+            override fun getItem(p: Int) = filteredApps[p]
+            override fun getItemId(p: Int) = p.toLong()
+            override fun getView(p: Int, cv: View?, parent: ViewGroup?): View {
+                val v = cv ?: LayoutInflater.from(this@MainActivity).inflate(R.layout.item_app, parent, false)
+                val item = filteredApps[p]
+                v.findViewById<LinearLayout>(R.id.itemRoot).setBackgroundResource(rowBg)
+                v.findViewById<ImageView>(R.id.ivAppIcon).setImageDrawable(item.icon)
+                v.findViewById<TextView>(R.id.tvAppName).apply { text = item.name; setTextColor(mainText) }
+                v.findViewById<TextView>(R.id.tvAppPkg).apply { text = item.packageName; setTextColor(subText) }
+                v.findViewById<ImageView>(R.id.ivAppCheck).visibility = if (item.packageName == selectedPackage) View.VISIBLE else View.GONE
+                return v
             }
         }
-
         listApps.adapter = adapter
-
-        listApps.setOnItemClickListener { _, _, position, _ ->
-            val picked = filteredApps[position]
-            selectedAppName = picked.name
-            selectedPackage = picked.packageName
-            updateSelectedAppUI()
-            dialog.dismiss()
+        listApps.setOnItemClickListener { _, _, p, _ ->
+            selectedAppName = filteredApps[p].name; selectedPackage = filteredApps[p].packageName
+            updateSelectedAppUI(); dialog.dismiss()
         }
-
         etSearchApp.addTextChangedListener(object : TextWatcher {
-            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
-            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
+            override fun beforeTextChanged(s: CharSequence?, st: Int, c: Int, a: Int) {}
+            override fun afterTextChanged(s: Editable?) {}
+            override fun onTextChanged(s: CharSequence?, st: Int, b: Int, c: Int) {
                 val q = s?.toString()?.trim()?.lowercase() ?: ""
                 filteredApps.clear()
-                if (q.isEmpty()) {
-                    filteredApps.addAll(allApps)
-                } else {
-                    filteredApps.addAll(allApps.filter {
-                        it.name.lowercase().contains(q) || it.packageName.lowercase().contains(q)
-                    })
-                }
+                filteredApps.addAll(if (q.isEmpty()) allApps else allApps.filter { it.name.lowercase().contains(q) || it.packageName.lowercase().contains(q) })
                 adapter.notifyDataSetChanged()
             }
-            override fun afterTextChanged(s: Editable?) {}
         })
-
         dialog.show()
 
         Thread {
-            val mainIntent = Intent(Intent.ACTION_MAIN, null).apply {
-                addCategory(Intent.CATEGORY_LAUNCHER)
-            }
-            val loaded = packageManager.queryIntentActivities(mainIntent, 0)
-                .map {
-                    AppItem(
-                        name = it.loadLabel(packageManager).toString(),
-                        packageName = it.activityInfo.packageName,
-                        icon = it.loadIcon(packageManager)
-                    )
-                }
-                .distinctBy { it.packageName }
-                .sortedBy { it.name.lowercase() }
-
-            runOnUiThread {
-                progressApps.visibility = View.GONE
-                allApps.addAll(loaded)
-                filteredApps.addAll(loaded)
-                adapter.notifyDataSetChanged()
-            }
+            val loaded = packageManager.queryIntentActivities(Intent(Intent.ACTION_MAIN, null).addCategory(Intent.CATEGORY_LAUNCHER), 0)
+                .map { AppItem(it.loadLabel(packageManager).toString(), it.activityInfo.packageName, it.loadIcon(packageManager)) }
+                .distinctBy { it.packageName }.sortedBy { it.name.lowercase() }
+            runOnUiThread { progressApps.visibility = View.GONE; allApps.addAll(loaded); filteredApps.addAll(loaded); adapter.notifyDataSetChanged() }
         }.start()
     }
 }

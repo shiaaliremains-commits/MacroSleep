@@ -11,8 +11,8 @@ android {
         applicationId = "com.example.macrosleep"
         minSdk = 28
         targetSdk = 34
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 4
+        versionName = "4.0"
     }
 
     compileOptions {

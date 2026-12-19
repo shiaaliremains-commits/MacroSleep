@@ -54,11 +54,7 @@ class MacroLockService : AccessibilityService() {
                     remainingSeconds = totalSeconds
                     if (showToast) {
                         val label = formatDuration(totalSeconds)
-                        Toast.makeText(
-                            applicationContext,
-                            "Macro Sleep: سيُقفل بعد $label",
-                            Toast.LENGTH_SHORT
-                        ).show()
+                        Toast.makeText(applicationContext, "Macro Sleep: سيُقفل بعد $label", Toast.LENGTH_SHORT).show()
                     }
                 } else {
                     remainingSeconds--
@@ -77,7 +73,6 @@ class MacroLockService : AccessibilityService() {
                     resetCountdown()
                 }
             }
-
             handler.postDelayed(this, 1000)
         }
     }
@@ -106,27 +101,19 @@ class MacroLockService : AccessibilityService() {
                 for (win in winList) {
                     if (win.type == AccessibilityWindowInfo.TYPE_APPLICATION && (win.isActive || win.isFocused)) {
                         val pkg = win.root?.packageName?.toString()
-                        if (!pkg.isNullOrEmpty() && !isIgnoredOverlay(pkg)) {
-                            return pkg
-                        }
+                        if (!pkg.isNullOrEmpty() && !isIgnoredOverlay(pkg)) return pkg
                     }
                 }
                 for (win in winList) {
                     if (win.type == AccessibilityWindowInfo.TYPE_APPLICATION) {
                         val pkg = win.root?.packageName?.toString()
-                        if (!pkg.isNullOrEmpty() && !isIgnoredOverlay(pkg)) {
-                            return pkg
-                        }
+                        if (!pkg.isNullOrEmpty() && !isIgnoredOverlay(pkg)) return pkg
                     }
                 }
             }
         } catch (_: Exception) {}
-
         val rootPkg = rootInActiveWindow?.packageName?.toString()
-        if (!rootPkg.isNullOrEmpty() && !isIgnoredOverlay(rootPkg)) {
-            return rootPkg
-        }
-        return null
+        return if (!rootPkg.isNullOrEmpty() && !isIgnoredOverlay(rootPkg)) rootPkg else null
     }
 
     private fun isIgnoredOverlay(pkg: String): Boolean {
@@ -141,9 +128,8 @@ class MacroLockService : AccessibilityService() {
     }
 
     private fun formatDuration(totalSec: Int): String {
-        return if (totalSec < 60) {
-            "$totalSec ثانية"
-        } else {
+        return if (totalSec < 60) "$totalSec ثانية"
+        else {
             val m = totalSec / 60
             val s = totalSec % 60
             if (s == 0) "$m دقيقة" else "$m د و $s ث"
