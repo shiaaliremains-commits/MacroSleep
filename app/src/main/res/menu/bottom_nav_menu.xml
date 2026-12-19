@@ -1,0 +1,7 @@
+<menu xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:id="@+id/nav_dashboard" android:icon="@drawable/ic_nav_home" android:title="الرئيسية" />
+    <item android:id="@+id/nav_macros" android:icon="@drawable/ic_nav_rules" android:title="القواعد" />
+    <item android:id="@+id/nav_presets" android:icon="@drawable/ic_nav_presets" android:title="القوالب" />
+    <item android:id="@+id/nav_activity" android:icon="@drawable/ic_nav_activity" android:title="السجل" />
+    <item android:id="@+id/nav_settings" android:icon="@drawable/ic_nav_settings" android:title="الإعدادات" />
+</menu>

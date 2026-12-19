@@ -1,0 +1,10 @@
+<resources>
+    <style name="Theme.MacroSleep" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="colorPrimary">#7C9BFF</item>
+        <item name="colorOnPrimary">#0B132B</item>
+        <item name="colorPrimaryContainer">#1F2B4D</item>
+        <item name="colorOnPrimaryContainer">#DCE5FF</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+    </style>
+</resources>
