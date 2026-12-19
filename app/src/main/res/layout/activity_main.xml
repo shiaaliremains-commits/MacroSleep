@@ -21,7 +21,7 @@
             android:layout_height="wrap_content"
             android:orientation="horizontal"
             android:gravity="center_vertical"
-            android:layout_marginBottom="20dp">
+            android:layout_marginBottom="18dp">
 
             <ImageView
                 android:layout_width="44dp"
@@ -49,7 +49,7 @@
                     android:id="@+id/tvSubtitle"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="المؤقت التلقائي  •  v4.0"
+                    android:text="المؤقت التلقائي  •  v5.0"
                     android:textSize="13sp"
                     android:textColor="#8E8E93" />
             </LinearLayout>
@@ -111,7 +111,7 @@
                         android:id="@+id/tvPermissionHint"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="اسمح بالإعدادات المقيدة أولاً ثم فعّل الخدمة"
+                        android:text="اضغط لتفعيل خدمة قفل الشاشة"
                         android:textSize="12sp"
                         android:textColor="#8E8E93"
                         android:layout_marginTop="2dp" />
@@ -152,6 +152,20 @@
                     android:background="@drawable/btn_ios_primary"
                     android:stateListAnimator="@null" />
             </LinearLayout>
+
+            <Button
+                android:id="@+id/btnBattery"
+                android:layout_width="match_parent"
+                android:layout_height="38dp"
+                android:layout_marginTop="10dp"
+                android:text="إلغاء قيود البطارية (مهم حتى لا يتوقف بالخلفية)"
+                android:textSize="12sp"
+                android:textAllCaps="false"
+                android:fontFamily="sans-serif-medium"
+                android:textColor="#FF9F0A"
+                android:background="@drawable/btn_ios_secondary_dark"
+                android:stateListAnimator="@null"
+                android:visibility="gone" />
         </LinearLayout>
 
         <LinearLayout
@@ -246,48 +260,11 @@
                     android:fontFamily="sans-serif-medium"
                     android:textColor="#8E8E93" />
 
-                <FrameLayout
-                    android:id="@+id/segmentContainer"
-                    android:layout_width="160dp"
-                    android:layout_height="36dp"
-                    android:layoutDirection="ltr"
-                    android:background="@drawable/segment_container_dark"
-                    android:padding="3dp">
-
-                    <View
-                        android:id="@+id/segmentIndicator"
-                        android:layout_width="77dp"
-                        android:layout_height="match_parent"
-                        android:background="@drawable/segment_active_dark" />
-
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="match_parent"
-                        android:orientation="horizontal">
-
-                        <TextView
-                            android:id="@+id/tabSeconds"
-                            android:layout_width="0dp"
-                            android:layout_height="match_parent"
-                            android:layout_weight="1"
-                            android:gravity="center"
-                            android:text="ثواني"
-                            android:textSize="13sp"
-                            android:fontFamily="sans-serif-medium"
-                            android:textColor="#FFFFFF" />
-
-                        <TextView
-                            android:id="@+id/tabMinutes"
-                            android:layout_width="0dp"
-                            android:layout_height="match_parent"
-                            android:layout_weight="1"
-                            android:gravity="center"
-                            android:text="دقائق"
-                            android:textSize="13sp"
-                            android:fontFamily="sans-serif-medium"
-                            android:textColor="#AEAEB2" />
-                    </LinearLayout>
-                </FrameLayout>
+                <com.example.macrosleep.IosHoldSwitch
+                    android:id="@+id/holdSwitchMode"
+                    android:layout_width="162dp"
+                    android:layout_height="40dp"
+                    android:layoutDirection="ltr" />
             </LinearLayout>
 
             <LinearLayout
@@ -336,7 +313,7 @@
             <com.example.macrosleep.IosScrubSlider
                 android:id="@+id/scrubSlider"
                 android:layout_width="match_parent"
-                android:layout_height="58dp"
+                android:layout_height="56dp"
                 android:layoutDirection="ltr" />
 
             <TextView
@@ -344,7 +321,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:gravity="center"
-                android:text="اضغط مطولاً واسحب يميناً أو يساراً للتحديد"
+                android:text="اسحب الحبة للتحويل بين الثواني والدقائق أو حرّك الشريط"
                 android:textSize="11sp"
                 android:textColor="#8E8E93"
                 android:layout_marginTop="2dp" />
@@ -385,7 +362,7 @@
                         android:id="@+id/tvMacroStatus"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="يبدأ العد تلقائياً عند فتح التطبيق"
+                        android:text="يتم الحفظ تلقائياً عند أي تغيير"
                         android:textSize="12sp"
                         android:textColor="#8E8E93"
                         android:layout_marginTop="2dp" />
@@ -427,7 +404,7 @@
                         android:id="@+id/tvToastHint"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="يظهر تنبيه سريع عند دخولك للتطبيق"
+                        android:text="يظهر تنبيه وإشعار عداد عند دخولك للتطبيق"
                         android:textSize="12sp"
                         android:textColor="#8E8E93"
                         android:layout_marginTop="2dp" />
@@ -443,18 +420,39 @@
                     android:showText="false" />
             </LinearLayout>
 
-            <Button
-                android:id="@+id/btnSave"
+            <LinearLayout
                 android:layout_width="match_parent"
-                android:layout_height="50dp"
-                android:text="حفظ الإعدادات"
-                android:textSize="16sp"
-                android:textAllCaps="false"
-                android:fontFamily="sans-serif-medium"
-                android:textStyle="bold"
-                android:textColor="#FFFFFF"
-                android:background="@drawable/btn_ios_primary"
-                android:stateListAnimator="@null" />
+                android:layout_height="wrap_content"
+                android:orientation="horizontal">
+
+                <Button
+                    android:id="@+id/btnTestLock"
+                    android:layout_width="0dp"
+                    android:layout_height="50dp"
+                    android:layout_weight="1"
+                    android:text="اختبار القفل (3 ث)"
+                    android:textSize="14sp"
+                    android:textAllCaps="false"
+                    android:fontFamily="sans-serif-medium"
+                    android:textColor="#FFFFFF"
+                    android:background="@drawable/btn_ios_secondary_dark"
+                    android:stateListAnimator="@null"
+                    android:layout_marginEnd="8dp" />
+
+                <Button
+                    android:id="@+id/btnSave"
+                    android:layout_width="0dp"
+                    android:layout_height="50dp"
+                    android:layout_weight="1.2"
+                    android:text="حفظ الإعدادات"
+                    android:textSize="15sp"
+                    android:textAllCaps="false"
+                    android:fontFamily="sans-serif-medium"
+                    android:textStyle="bold"
+                    android:textColor="#FFFFFF"
+                    android:background="@drawable/btn_ios_primary"
+                    android:stateListAnimator="@null" />
+            </LinearLayout>
         </LinearLayout>
     </LinearLayout>
 </ScrollView>
