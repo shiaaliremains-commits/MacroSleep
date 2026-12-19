@@ -7,6 +7,7 @@
     android:background="@drawable/bg_dark">
 
     <LinearLayout
+        android:id="@+id/mainContainer"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
@@ -21,7 +22,7 @@
             android:layout_height="wrap_content"
             android:orientation="horizontal"
             android:gravity="center_vertical"
-            android:layout_marginBottom="22dp">
+            android:layout_marginBottom="20dp">
 
             <ImageView
                 android:layout_width="44dp"
@@ -69,7 +70,7 @@
             </LinearLayout>
         </LinearLayout>
 
-        <!-- بطاقة حالة الصلاحية -->
+        <!-- بطاقة الصلاحية -->
         <LinearLayout
             android:id="@+id/cardPermission"
             android:layout_width="match_parent"
@@ -77,7 +78,7 @@
             android:orientation="vertical"
             android:background="@drawable/card_glass_dark"
             android:padding="16dp"
-            android:layout_marginBottom="16dp">
+            android:layout_marginBottom="14dp">
 
             <LinearLayout
                 android:layout_width="match_parent"
@@ -163,7 +164,7 @@
             android:orientation="vertical"
             android:background="@drawable/card_glass_dark"
             android:padding="18dp"
-            android:layout_marginBottom="16dp">
+            android:layout_marginBottom="14dp">
 
             <TextView
                 android:id="@+id/tvLabelApp"
@@ -222,7 +223,7 @@
             </LinearLayout>
         </LinearLayout>
 
-        <!-- بطاقة المؤقت (Apple Segmented Control) -->
+        <!-- بطاقة المؤقت (ثواني / دقائق + سلايدر Hold & Slide) -->
         <LinearLayout
             android:id="@+id/cardTimer"
             android:layout_width="match_parent"
@@ -230,106 +231,130 @@
             android:orientation="vertical"
             android:background="@drawable/card_glass_dark"
             android:padding="18dp"
-            android:layout_marginBottom="16dp">
-
-            <TextView
-                android:id="@+id/tvLabelTimer"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="مؤقت الإغلاق"
-                android:textSize="13sp"
-                android:fontFamily="sans-serif-medium"
-                android:textColor="#8E8E93"
-                android:layout_marginBottom="12dp" />
+            android:layout_marginBottom="14dp">
 
             <LinearLayout
-                android:id="@+id/segmentContainer"
                 android:layout_width="match_parent"
-                android:layout_height="40dp"
+                android:layout_height="wrap_content"
                 android:orientation="horizontal"
-                android:background="@drawable/segment_container_dark"
-                android:padding="3dp"
+                android:gravity="center_vertical"
                 android:layout_marginBottom="14dp">
 
                 <TextView
-                    android:id="@+id/chip5"
+                    android:id="@+id/tvLabelTimer"
                     android:layout_width="0dp"
-                    android:layout_height="match_parent"
+                    android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:gravity="center"
-                    android:text="5 د"
+                    android:text="مؤقت الإغلاق"
                     android:textSize="13sp"
                     android:fontFamily="sans-serif-medium"
-                    android:textColor="#FFFFFF" />
+                    android:textColor="#8E8E93" />
 
-                <TextView
-                    android:id="@+id/chip10"
-                    android:layout_width="0dp"
-                    android:layout_height="match_parent"
-                    android:layout_weight="1"
-                    android:gravity="center"
-                    android:text="10 د"
-                    android:textSize="13sp"
-                    android:fontFamily="sans-serif-medium"
-                    android:textColor="#FFFFFF"
-                    android:background="@drawable/segment_active_dark" />
+                <!-- مبدل الثواني والدقائق المتحرك -->
+                <FrameLayout
+                    android:id="@+id/segmentContainer"
+                    android:layout_width="160dp"
+                    android:layout_height="36dp"
+                    android:layoutDirection="ltr"
+                    android:background="@drawable/segment_container_dark"
+                    android:padding="3dp">
 
-                <TextView
-                    android:id="@+id/chip15"
-                    android:layout_width="0dp"
-                    android:layout_height="match_parent"
-                    android:layout_weight="1"
-                    android:gravity="center"
-                    android:text="15 د"
-                    android:textSize="13sp"
-                    android:fontFamily="sans-serif-medium"
-                    android:textColor="#FFFFFF" />
+                    <View
+                        android:id="@+id/segmentIndicator"
+                        android:layout_width="77dp"
+                        android:layout_height="match_parent"
+                        android:background="@drawable/segment_active_dark" />
 
-                <TextView
-                    android:id="@+id/chip30"
-                    android:layout_width="0dp"
-                    android:layout_height="match_parent"
-                    android:layout_weight="1"
-                    android:gravity="center"
-                    android:text="30 د"
-                    android:textSize="13sp"
-                    android:fontFamily="sans-serif-medium"
-                    android:textColor="#FFFFFF" />
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            android:id="@+id/tabSeconds"
+                            android:layout_width="0dp"
+                            android:layout_height="match_parent"
+                            android:layout_weight="1"
+                            android:gravity="center"
+                            android:text="ثواني"
+                            android:textSize="13sp"
+                            android:fontFamily="sans-serif-medium"
+                            android:textColor="#FFFFFF" />
+
+                        <TextView
+                            android:id="@+id/tabMinutes"
+                            android:layout_width="0dp"
+                            android:layout_height="match_parent"
+                            android:layout_weight="1"
+                            android:gravity="center"
+                            android:text="دقائق"
+                            android:textSize="13sp"
+                            android:fontFamily="sans-serif-medium"
+                            android:textColor="#AEAEB2" />
+                    </LinearLayout>
+                </FrameLayout>
             </LinearLayout>
 
+            <!-- عداد القيمة الكبير مع أزرار - و + -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="horizontal"
-                android:gravity="center_vertical">
-
-                <EditText
-                    android:id="@+id/etMinutes"
-                    android:layout_width="0dp"
-                    android:layout_height="46dp"
-                    android:layout_weight="1"
-                    android:background="@drawable/input_glass_dark"
-                    android:gravity="center"
-                    android:hint="المدة"
-                    android:textColorHint="#8E8E93"
-                    android:inputType="number"
-                    android:text="10"
-                    android:textSize="17sp"
-                    android:fontFamily="sans-serif-medium"
-                    android:textColor="#FFFFFF"
-                    android:paddingStart="16dp"
-                    android:paddingEnd="16dp" />
+                android:gravity="center_vertical"
+                android:layoutDirection="ltr"
+                android:layout_marginBottom="10dp">
 
                 <TextView
-                    android:id="@+id/tvMinuteUnit"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="دقيقة"
-                    android:textSize="15sp"
+                    android:id="@+id/btnMinus"
+                    android:layout_width="38dp"
+                    android:layout_height="38dp"
+                    android:gravity="center"
+                    android:text="-"
+                    android:textSize="22sp"
                     android:fontFamily="sans-serif-medium"
-                    android:textColor="#8E8E93"
-                    android:layout_marginStart="12dp" />
+                    android:textColor="#FFFFFF"
+                    android:background="@drawable/pill_dark" />
+
+                <TextView
+                    android:id="@+id/tvHeroTime"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:gravity="center"
+                    android:text="10 دقيقة"
+                    android:textSize="28sp"
+                    android:fontFamily="sans-serif-medium"
+                    android:textStyle="bold"
+                    android:textColor="#FFFFFF" />
+
+                <TextView
+                    android:id="@+id/btnPlus"
+                    android:layout_width="38dp"
+                    android:layout_height="38dp"
+                    android:gravity="center"
+                    android:text="+"
+                    android:textSize="20sp"
+                    android:fontFamily="sans-serif-medium"
+                    android:textColor="#FFFFFF"
+                    android:background="@drawable/pill_dark" />
             </LinearLayout>
+
+            <!-- السلايدر المتحرك بالـ Hold -->
+            <com.example.macrosleep.IosScrubSlider
+                android:id="@+id/scrubSlider"
+                android:layout_width="match_parent"
+                android:layout_height="58dp"
+                android:layoutDirection="ltr" />
+
+            <TextView
+                android:id="@+id/tvSliderHint"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center"
+                android:text="اضغط مطولاً واسحب يميناً أو يساراً للتحديد"
+                android:textSize="11sp"
+                android:textColor="#8E8E93"
+                android:layout_marginTop="2dp" />
         </LinearLayout>
 
         <!-- بطاقة التحكم والحفظ -->
@@ -346,7 +371,7 @@
                 android:layout_height="wrap_content"
                 android:orientation="horizontal"
                 android:gravity="center_vertical"
-                android:layout_marginBottom="18dp">
+                android:layout_marginBottom="16dp">
 
                 <LinearLayout
                     android:layout_width="0dp"
@@ -376,6 +401,48 @@
 
                 <Switch
                     android:id="@+id/switchEnable"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:track="@drawable/ios_switch_track"
+                    android:thumb="@drawable/ios_switch_thumb"
+                    android:text=""
+                    android:showText="false" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:gravity="center_vertical"
+                android:layout_marginBottom="18dp">
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:id="@+id/tvLabelToast"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="إشعار بدء العد"
+                        android:textSize="15sp"
+                        android:fontFamily="sans-serif-medium"
+                        android:textColor="#FFFFFF" />
+
+                    <TextView
+                        android:id="@+id/tvToastHint"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="يظهر تنبيه سريع عند دخولك للتطبيق"
+                        android:textSize="12sp"
+                        android:textColor="#8E8E93"
+                        android:layout_marginTop="2dp" />
+                </LinearLayout>
+
+                <Switch
+                    android:id="@+id/switchToast"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:track="@drawable/ios_switch_track"

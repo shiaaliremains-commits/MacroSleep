@@ -17,6 +17,8 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.view.Window
+import android.view.animation.DecelerateInterpolator
+import android.view.animation.OvershootInterpolator
 import android.widget.*
 
 data class AppItem(
@@ -30,8 +32,11 @@ class MainActivity : Activity() {
     private var selectedPackage = ""
     private var selectedAppName = ""
     private var isDarkMode = true
+    private var isSecondsMode = false
+    private var currentSliderValue = 10
 
     private lateinit var rootScroll: ScrollView
+    private lateinit var mainContainer: LinearLayout
     private lateinit var tvTitle: TextView
     private lateinit var tvSubtitle: TextView
     private lateinit var btnThemeToggle: LinearLayout
@@ -51,17 +56,22 @@ class MainActivity : Activity() {
     private lateinit var ivChevronApp: ImageView
     private lateinit var cardTimer: LinearLayout
     private lateinit var tvLabelTimer: TextView
-    private lateinit var segmentContainer: LinearLayout
-    private lateinit var chip5: TextView
-    private lateinit var chip10: TextView
-    private lateinit var chip15: TextView
-    private lateinit var chip30: TextView
-    private lateinit var etMinutes: EditText
-    private lateinit var tvMinuteUnit: TextView
+    private lateinit var segmentContainer: FrameLayout
+    private lateinit var segmentIndicator: View
+    private lateinit var tabSeconds: TextView
+    private lateinit var tabMinutes: TextView
+    private lateinit var btnMinus: TextView
+    private lateinit var btnPlus: TextView
+    private lateinit var tvHeroTime: TextView
+    private lateinit var scrubSlider: IosScrubSlider
+    private lateinit var tvSliderHint: TextView
     private lateinit var cardControl: LinearLayout
     private lateinit var tvLabelEnable: TextView
     private lateinit var tvMacroStatus: TextView
     private lateinit var switchEnable: Switch
+    private lateinit var tvLabelToast: TextView
+    private lateinit var tvToastHint: TextView
+    private lateinit var switchToast: Switch
     private lateinit var btnSave: Button
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -69,6 +79,7 @@ class MainActivity : Activity() {
         setContentView(R.layout.activity_main)
 
         rootScroll = findViewById(R.id.rootScroll)
+        mainContainer = findViewById(R.id.mainContainer)
         tvTitle = findViewById(R.id.tvTitle)
         tvSubtitle = findViewById(R.id.tvSubtitle)
         btnThemeToggle = findViewById(R.id.btnThemeToggle)
@@ -89,16 +100,21 @@ class MainActivity : Activity() {
         cardTimer = findViewById(R.id.cardTimer)
         tvLabelTimer = findViewById(R.id.tvLabelTimer)
         segmentContainer = findViewById(R.id.segmentContainer)
-        chip5 = findViewById(R.id.chip5)
-        chip10 = findViewById(R.id.chip10)
-        chip15 = findViewById(R.id.chip15)
-        chip30 = findViewById(R.id.chip30)
-        etMinutes = findViewById(R.id.etMinutes)
-        tvMinuteUnit = findViewById(R.id.tvMinuteUnit)
+        segmentIndicator = findViewById(R.id.segmentIndicator)
+        tabSeconds = findViewById(R.id.tabSeconds)
+        tabMinutes = findViewById(R.id.tabMinutes)
+        btnMinus = findViewById(R.id.btnMinus)
+        btnPlus = findViewById(R.id.btnPlus)
+        tvHeroTime = findViewById(R.id.tvHeroTime)
+        scrubSlider = findViewById(R.id.scrubSlider)
+        tvSliderHint = findViewById(R.id.tvSliderHint)
         cardControl = findViewById(R.id.cardControl)
         tvLabelEnable = findViewById(R.id.tvLabelEnable)
         tvMacroStatus = findViewById(R.id.tvMacroStatus)
         switchEnable = findViewById(R.id.switchEnable)
+        tvLabelToast = findViewById(R.id.tvLabelToast)
+        tvToastHint = findViewById(R.id.tvToastHint)
+        switchToast = findViewById(R.id.switchToast)
         btnSave = findViewById(R.id.btnSave)
 
         val prefs = getSharedPreferences("MacroPrefs", Context.MODE_PRIVATE)
@@ -106,20 +122,29 @@ class MainActivity : Activity() {
         selectedAppName = prefs.getString("target_name", "لم يتم اختيار تطبيق") ?: "لم يتم اختيار تطبيق"
         isDarkMode = prefs.getBoolean("is_dark_mode", true)
 
-        val savedMinutes = prefs.getInt("minutes", 10)
-        etMinutes.setText(savedMinutes.toString())
+        val totalSeconds = prefs.getInt("duration_seconds", 600)
+        isSecondsMode = prefs.getBoolean("is_seconds_mode", totalSeconds < 60)
+        currentSliderValue = if (isSecondsMode) {
+            totalSeconds.coerceIn(3, 120)
+        } else {
+            (totalSeconds / 60).coerceIn(1, 60)
+        }
+
         switchEnable.isChecked = prefs.getBoolean("is_enabled", false)
+        switchToast.isChecked = prefs.getBoolean("show_toast", true)
 
         updateSelectedAppUI()
         applyTheme()
-        updateChips(savedMinutes)
+        configureSliderForMode(animateIndicator = false)
+        runEntranceAnimation()
 
         btnThemeToggle.setOnClickListener {
+            it.animate().scaleX(0.9f).scaleY(0.9f).setDuration(90).withEndAction {
+                it.animate().scaleX(1f).scaleY(1f).setDuration(140).start()
+            }.start()
             isDarkMode = !isDarkMode
             prefs.edit().putBoolean("is_dark_mode", isDarkMode).apply()
             applyTheme()
-            val m = etMinutes.text.toString().toIntOrNull() ?: 10
-            updateChips(m)
         }
 
         btnOpenAppInfo.setOnClickListener {
@@ -135,31 +160,89 @@ class MainActivity : Activity() {
         }
 
         cardApp.setOnClickListener {
+            it.animate().scaleX(0.97f).scaleY(0.97f).setDuration(80).withEndAction {
+                it.animate().scaleX(1f).scaleY(1f).setDuration(120).start()
+            }.start()
             showAppPickerDialog()
         }
 
-        chip5.setOnClickListener { setMinutesFromChip(5) }
-        chip10.setOnClickListener { setMinutesFromChip(10) }
-        chip15.setOnClickListener { setMinutesFromChip(15) }
-        chip30.setOnClickListener { setMinutesFromChip(30) }
-
-        etMinutes.addTextChangedListener(object : TextWatcher {
-            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
-            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
-                updateChips(s?.toString()?.toIntOrNull() ?: -1)
+        tabSeconds.setOnClickListener {
+            if (!isSecondsMode) {
+                isSecondsMode = true
+                currentSliderValue = 15
+                configureSliderForMode(animateIndicator = true)
             }
-            override fun afterTextChanged(s: Editable?) {}
-        })
+        }
+
+        tabMinutes.setOnClickListener {
+            if (isSecondsMode) {
+                isSecondsMode = false
+                currentSliderValue = 10
+                configureSliderForMode(animateIndicator = true)
+            }
+        }
+
+        scrubSlider.onValueChanged = { newValue ->
+            currentSliderValue = newValue
+            updateHeroTimeText()
+        }
+
+        scrubSlider.onScrubStateChanged = { holding ->
+            val targetScale = if (holding) 1.09f else 1.0f
+            tvHeroTime.animate()
+                .scaleX(targetScale)
+                .scaleY(targetScale)
+                .setDuration(160)
+                .setInterpolator(OvershootInterpolator(1.2f))
+                .start()
+            tvHeroTime.setTextColor(
+                if (holding) Color.parseColor("#0A84FF")
+                else if (isDarkMode) Color.WHITE else Color.parseColor("#111111")
+            )
+        }
+
+        btnMinus.setOnClickListener {
+            val min = if (isSecondsMode) 3 else 1
+            if (currentSliderValue > min) {
+                currentSliderValue--
+                scrubSlider.setValue(currentSliderValue)
+                updateHeroTimeText()
+                popHeroText()
+            }
+        }
+
+        btnPlus.setOnClickListener {
+            val max = if (isSecondsMode) 120 else 60
+            if (currentSliderValue < max) {
+                currentSliderValue++
+                scrubSlider.setValue(currentSliderValue)
+                updateHeroTimeText()
+                popHeroText()
+            }
+        }
+
+        switchEnable.setOnCheckedChangeListener { _, isChecked ->
+            prefs.edit().putBoolean("is_enabled", isChecked).apply()
+        }
+
+        switchToast.setOnCheckedChangeListener { _, isChecked ->
+            prefs.edit().putBoolean("show_toast", isChecked).apply()
+        }
 
         btnSave.setOnClickListener {
-            val mins = etMinutes.text.toString().toIntOrNull() ?: 10
-            val finalMins = if (mins > 0) mins else 1
-            etMinutes.setText(finalMins.toString())
+            it.animate().scaleX(0.96f).scaleY(0.96f).setDuration(80).withEndAction {
+                it.animate().scaleX(1f).scaleY(1f).setDuration(140).setInterpolator(OvershootInterpolator(1.4f)).start()
+            }.start()
+
+            val totalSecs = if (isSecondsMode) currentSliderValue else currentSliderValue * 60
             prefs.edit().apply {
                 putString("target_package", selectedPackage)
                 putString("target_name", selectedAppName)
-                putInt("minutes", finalMins)
+                putBoolean("is_seconds_mode", isSecondsMode)
+                putInt("duration_seconds", totalSecs)
+                putInt("minutes", if (isSecondsMode) 1 else currentSliderValue)
                 putBoolean("is_enabled", switchEnable.isChecked)
+                putBoolean("show_toast", switchToast.isChecked)
                 apply()
             }
             Toast.makeText(this, "تم حفظ الإعدادات بنجاح", Toast.LENGTH_SHORT).show()
@@ -171,27 +254,66 @@ class MainActivity : Activity() {
         updatePermissionUI()
     }
 
-    private fun setMinutesFromChip(mins: Int) {
-        etMinutes.setText(mins.toString())
-        etMinutes.setSelection(etMinutes.text.length)
-        updateChips(mins)
+    private fun runEntranceAnimation() {
+        val cards = listOf(cardPermission, cardApp, cardTimer, cardControl)
+        cards.forEachIndexed { idx, card ->
+            card.alpha = 0f
+            card.translationY = 36f
+            card.animate()
+                .alpha(1f)
+                .translationY(0f)
+                .setStartDelay((idx * 65).toLong())
+                .setDuration(320)
+                .setInterpolator(DecelerateInterpolator())
+                .start()
+        }
     }
 
-    private fun updateChips(activeMins: Int) {
-        val chips = listOf(chip5 to 5, chip10 to 10, chip15 to 15, chip30 to 30)
-        val activeBg = if (isDarkMode) R.drawable.segment_active_dark else R.drawable.segment_active_light
-        val activeText = if (isDarkMode) Color.WHITE else Color.parseColor("#111111")
-        val inactiveText = if (isDarkMode) Color.parseColor("#AEAEB2") else Color.parseColor("#636366")
+    private fun popHeroText() {
+        tvHeroTime.animate().scaleX(1.06f).scaleY(1.06f).setDuration(80).withEndAction {
+            tvHeroTime.animate().scaleX(1f).scaleY(1f).setDuration(120).start()
+        }.start()
+    }
 
-        for ((chip, value) in chips) {
-            if (value == activeMins) {
-                chip.setBackgroundResource(activeBg)
-                chip.setTextColor(activeText)
+    private fun configureSliderForMode(animateIndicator: Boolean) {
+        if (isSecondsMode) {
+            scrubSlider.setConfig(3, 120, currentSliderValue)
+        } else {
+            scrubSlider.setConfig(1, 60, currentSliderValue)
+        }
+        updateHeroTimeText()
+        updateSegmentTabColors()
+
+        segmentContainer.post {
+            val tabW = (segmentContainer.width - segmentContainer.paddingLeft - segmentContainer.paddingRight) / 2
+            val lp = segmentIndicator.layoutParams
+            if (lp.width != tabW) {
+                lp.width = tabW
+                segmentIndicator.layoutParams = lp
+            }
+            val targetTab = if (isSecondsMode) tabSeconds else tabMinutes
+            val targetTx = targetTab.left.toFloat()
+            if (animateIndicator) {
+                segmentIndicator.animate()
+                    .translationX(targetTx)
+                    .setDuration(240)
+                    .setInterpolator(OvershootInterpolator(0.95f))
+                    .start()
             } else {
-                chip.background = null
-                chip.setTextColor(inactiveText)
+                segmentIndicator.translationX = targetTx
             }
         }
+    }
+
+    private fun updateSegmentTabColors() {
+        val activeColor = if (isDarkMode) Color.WHITE else Color.parseColor("#111111")
+        val inactiveColor = if (isDarkMode) Color.parseColor("#AEAEB2") else Color.parseColor("#636366")
+        tabSeconds.setTextColor(if (isSecondsMode) activeColor else inactiveColor)
+        tabMinutes.setTextColor(if (!isSecondsMode) activeColor else inactiveColor)
+    }
+
+    private fun updateHeroTimeText() {
+        tvHeroTime.text = if (isSecondsMode) "$currentSliderValue ثانية" else "$currentSliderValue دقيقة"
     }
 
     private fun updateSelectedAppUI() {
@@ -200,7 +322,7 @@ class MainActivity : Activity() {
             tvSelectedPkg.text = selectedPackage
             try {
                 ivSelectedAppIcon.setImageDrawable(packageManager.getApplicationIcon(selectedPackage))
-            } catch (e: Exception) {
+            } catch (_: Exception) {
                 ivSelectedAppIcon.setImageResource(R.mipmap.ic_launcher)
             }
         } else {
@@ -231,7 +353,7 @@ class MainActivity : Activity() {
             ivPermissionIcon.setImageResource(R.drawable.ic_shield_warn)
             tvPermissionStatus.text = "الصلاحية غير مفعلة"
             tvPermissionStatus.setTextColor(Color.parseColor("#FF9F0A"))
-            tvPermissionHint.text = "افتح معلومات التطبيق واسمح بالإعدادات المقيدة من الثلاث نقاط"
+            tvPermissionHint.text = "افتح معلومات التطبيق واسمح بالإعدادات المقيدة"
             permissionActionsRow.visibility = View.VISIBLE
         }
     }
@@ -241,7 +363,6 @@ class MainActivity : Activity() {
         val subText = if (isDarkMode) Color.parseColor("#8E8E93") else Color.parseColor("#636366")
         val cardBg = if (isDarkMode) R.drawable.card_glass_dark else R.drawable.card_glass_light
         val pillBg = if (isDarkMode) R.drawable.pill_dark else R.drawable.pill_light
-        val inputBg = if (isDarkMode) R.drawable.input_glass_dark else R.drawable.input_glass_light
         val secBtnBg = if (isDarkMode) R.drawable.btn_ios_secondary_dark else R.drawable.btn_ios_secondary_light
 
         rootScroll.setBackgroundResource(if (isDarkMode) R.drawable.bg_dark else R.drawable.bg_light)
@@ -265,13 +386,22 @@ class MainActivity : Activity() {
         cardTimer.setBackgroundResource(cardBg)
         tvLabelTimer.setTextColor(subText)
         segmentContainer.setBackgroundResource(if (isDarkMode) R.drawable.segment_container_dark else R.drawable.segment_container_light)
-        etMinutes.setBackgroundResource(inputBg)
-        etMinutes.setTextColor(mainText)
-        tvMinuteUnit.setTextColor(subText)
+        segmentIndicator.setBackgroundResource(if (isDarkMode) R.drawable.segment_active_dark else R.drawable.segment_active_light)
+        updateSegmentTabColors()
+
+        btnMinus.setBackgroundResource(pillBg)
+        btnMinus.setTextColor(mainText)
+        btnPlus.setBackgroundResource(pillBg)
+        btnPlus.setTextColor(mainText)
+        tvHeroTime.setTextColor(mainText)
+        tvSliderHint.setTextColor(subText)
+        scrubSlider.setDarkMode(isDarkMode)
 
         cardControl.setBackgroundResource(cardBg)
         tvLabelEnable.setTextColor(mainText)
         tvMacroStatus.setTextColor(subText)
+        tvLabelToast.setTextColor(mainText)
+        tvToastHint.setTextColor(subText)
     }
 
     private fun showAppPickerDialog() {
