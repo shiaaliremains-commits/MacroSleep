@@ -8,6 +8,7 @@ import android.content.Intent
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.Drawable
+import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
 import android.text.Editable
@@ -33,19 +34,24 @@ class MainActivity : Activity() {
     private lateinit var rootScroll: ScrollView
     private lateinit var tvTitle: TextView
     private lateinit var tvSubtitle: TextView
-    private lateinit var btnThemeToggle: TextView
+    private lateinit var btnThemeToggle: LinearLayout
+    private lateinit var ivThemeIcon: ImageView
     private lateinit var cardPermission: LinearLayout
+    private lateinit var ivPermissionIcon: ImageView
     private lateinit var tvPermissionStatus: TextView
     private lateinit var tvPermissionHint: TextView
-    private lateinit var tvPermissionBtn: TextView
+    private lateinit var permissionActionsRow: LinearLayout
+    private lateinit var btnOpenAppInfo: Button
+    private lateinit var btnOpenAccessibility: Button
     private lateinit var cardApp: LinearLayout
     private lateinit var tvLabelApp: TextView
     private lateinit var ivSelectedAppIcon: ImageView
     private lateinit var tvSelectedApp: TextView
     private lateinit var tvSelectedPkg: TextView
-    private lateinit var btnSelectApp: TextView
+    private lateinit var ivChevronApp: ImageView
     private lateinit var cardTimer: LinearLayout
     private lateinit var tvLabelTimer: TextView
+    private lateinit var segmentContainer: LinearLayout
     private lateinit var chip5: TextView
     private lateinit var chip10: TextView
     private lateinit var chip15: TextView
@@ -66,18 +72,23 @@ class MainActivity : Activity() {
         tvTitle = findViewById(R.id.tvTitle)
         tvSubtitle = findViewById(R.id.tvSubtitle)
         btnThemeToggle = findViewById(R.id.btnThemeToggle)
+        ivThemeIcon = findViewById(R.id.ivThemeIcon)
         cardPermission = findViewById(R.id.cardPermission)
+        ivPermissionIcon = findViewById(R.id.ivPermissionIcon)
         tvPermissionStatus = findViewById(R.id.tvPermissionStatus)
         tvPermissionHint = findViewById(R.id.tvPermissionHint)
-        tvPermissionBtn = findViewById(R.id.tvPermissionBtn)
+        permissionActionsRow = findViewById(R.id.permissionActionsRow)
+        btnOpenAppInfo = findViewById(R.id.btnOpenAppInfo)
+        btnOpenAccessibility = findViewById(R.id.btnOpenAccessibility)
         cardApp = findViewById(R.id.cardApp)
         tvLabelApp = findViewById(R.id.tvLabelApp)
         ivSelectedAppIcon = findViewById(R.id.ivSelectedAppIcon)
         tvSelectedApp = findViewById(R.id.tvSelectedApp)
         tvSelectedPkg = findViewById(R.id.tvSelectedPkg)
-        btnSelectApp = findViewById(R.id.btnSelectApp)
+        ivChevronApp = findViewById(R.id.ivChevronApp)
         cardTimer = findViewById(R.id.cardTimer)
         tvLabelTimer = findViewById(R.id.tvLabelTimer)
+        segmentContainer = findViewById(R.id.segmentContainer)
         chip5 = findViewById(R.id.chip5)
         chip10 = findViewById(R.id.chip10)
         chip15 = findViewById(R.id.chip15)
@@ -111,12 +122,19 @@ class MainActivity : Activity() {
             updateChips(m)
         }
 
-        cardPermission.setOnClickListener {
+        btnOpenAppInfo.setOnClickListener {
+            val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                data = Uri.fromParts("package", packageName, null)
+            }
+            startActivity(intent)
+        }
+
+        btnOpenAccessibility.setOnClickListener {
             startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
             Toast.makeText(this, "ادخل التطبيقات المثبتة وفعّل Macro Sleep Service", Toast.LENGTH_LONG).show()
         }
 
-        btnSelectApp.setOnClickListener {
+        cardApp.setOnClickListener {
             showAppPickerDialog()
         }
 
@@ -144,7 +162,7 @@ class MainActivity : Activity() {
                 putBoolean("is_enabled", switchEnable.isChecked)
                 apply()
             }
-            Toast.makeText(this, "✓ تم حفظ الإعدادات بنجاح", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "تم حفظ الإعدادات بنجاح", Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -161,15 +179,16 @@ class MainActivity : Activity() {
 
     private fun updateChips(activeMins: Int) {
         val chips = listOf(chip5 to 5, chip10 to 10, chip15 to 15, chip30 to 30)
-        val inactiveBg = if (isDarkMode) R.drawable.pill_dark else R.drawable.pill_light
-        val inactiveText = if (isDarkMode) Color.WHITE else Color.parseColor("#1C1C1E")
+        val activeBg = if (isDarkMode) R.drawable.segment_active_dark else R.drawable.segment_active_light
+        val activeText = if (isDarkMode) Color.WHITE else Color.parseColor("#111111")
+        val inactiveText = if (isDarkMode) Color.parseColor("#AEAEB2") else Color.parseColor("#636366")
 
         for ((chip, value) in chips) {
             if (value == activeMins) {
-                chip.setBackgroundResource(R.drawable.pill_blue_active)
-                chip.setTextColor(Color.WHITE)
+                chip.setBackgroundResource(activeBg)
+                chip.setTextColor(activeText)
             } else {
-                chip.setBackgroundResource(inactiveBg)
+                chip.background = null
                 chip.setTextColor(inactiveText)
             }
         }
@@ -185,7 +204,7 @@ class MainActivity : Activity() {
                 ivSelectedAppIcon.setImageResource(R.mipmap.ic_launcher)
             }
         } else {
-            tvSelectedPkg.text = "اضغط تغيير لاختيار تطبيق"
+            tvSelectedPkg.text = "اضغط هنا لاختيار التطبيق"
             ivSelectedAppIcon.setImageResource(R.mipmap.ic_launcher)
         }
     }
@@ -203,46 +222,49 @@ class MainActivity : Activity() {
 
     private fun updatePermissionUI() {
         if (isAccessibilityEnabled()) {
-            tvPermissionStatus.text = "صلاحية قفل الشاشة مفعلة ✓"
+            ivPermissionIcon.setImageResource(R.drawable.ic_shield_ok)
+            tvPermissionStatus.text = "صلاحية قفل الشاشة مفعلة"
             tvPermissionStatus.setTextColor(Color.parseColor("#30D158"))
-            tvPermissionHint.text = "التطبيق جاهز للعمل بالخلفية"
-            tvPermissionBtn.text = "جاهز"
-            tvPermissionBtn.setTextColor(Color.parseColor("#30D158"))
+            tvPermissionHint.text = "الخدمة جاهزة وتعمل بالخلفية"
+            permissionActionsRow.visibility = View.GONE
         } else {
-            tvPermissionStatus.text = "الصلاحية غير مفعلة ⚠️"
+            ivPermissionIcon.setImageResource(R.drawable.ic_shield_warn)
+            tvPermissionStatus.text = "الصلاحية غير مفعلة"
             tvPermissionStatus.setTextColor(Color.parseColor("#FF9F0A"))
-            tvPermissionHint.text = "اضغط هنا لتفعيل خدمة قفل الشاشة"
-            tvPermissionBtn.text = "تفعيل"
-            tvPermissionBtn.setTextColor(Color.parseColor("#0A84FF"))
+            tvPermissionHint.text = "افتح معلومات التطبيق واسمح بالإعدادات المقيدة من الثلاث نقاط"
+            permissionActionsRow.visibility = View.VISIBLE
         }
     }
 
     private fun applyTheme() {
         val mainText = if (isDarkMode) Color.WHITE else Color.parseColor("#111111")
-        val subText = if (isDarkMode) Color.parseColor("#98989F") else Color.parseColor("#636366")
+        val subText = if (isDarkMode) Color.parseColor("#8E8E93") else Color.parseColor("#636366")
         val cardBg = if (isDarkMode) R.drawable.card_glass_dark else R.drawable.card_glass_light
         val pillBg = if (isDarkMode) R.drawable.pill_dark else R.drawable.pill_light
         val inputBg = if (isDarkMode) R.drawable.input_glass_dark else R.drawable.input_glass_light
+        val secBtnBg = if (isDarkMode) R.drawable.btn_ios_secondary_dark else R.drawable.btn_ios_secondary_light
 
         rootScroll.setBackgroundResource(if (isDarkMode) R.drawable.bg_dark else R.drawable.bg_light)
         tvTitle.setTextColor(mainText)
         tvSubtitle.setTextColor(subText)
 
-        btnThemeToggle.text = if (isDarkMode) "☀️  فاتح" else "🌙  داكن"
         btnThemeToggle.setBackgroundResource(pillBg)
-        btnThemeToggle.setTextColor(mainText)
+        ivThemeIcon.setImageResource(if (isDarkMode) R.drawable.ic_sun else R.drawable.ic_moon)
 
         cardPermission.setBackgroundResource(cardBg)
         tvPermissionHint.setTextColor(subText)
-        tvPermissionBtn.setBackgroundResource(pillBg)
+        btnOpenAppInfo.setBackgroundResource(secBtnBg)
+        btnOpenAppInfo.setTextColor(mainText)
 
         cardApp.setBackgroundResource(cardBg)
         tvLabelApp.setTextColor(subText)
         tvSelectedApp.setTextColor(mainText)
         tvSelectedPkg.setTextColor(subText)
+        ivChevronApp.setColorFilter(subText)
 
         cardTimer.setBackgroundResource(cardBg)
         tvLabelTimer.setTextColor(subText)
+        segmentContainer.setBackgroundResource(if (isDarkMode) R.drawable.segment_container_dark else R.drawable.segment_container_light)
         etMinutes.setBackgroundResource(inputBg)
         etMinutes.setTextColor(mainText)
         tvMinuteUnit.setTextColor(subText)
@@ -264,20 +286,22 @@ class MainActivity : Activity() {
 
         val dialogRoot = dialog.findViewById<LinearLayout>(R.id.dialogRoot)
         val tvDialogTitle = dialog.findViewById<TextView>(R.id.tvDialogTitle)
-        val btnCloseDialog = dialog.findViewById<TextView>(R.id.btnCloseDialog)
+        val btnCloseDialog = dialog.findViewById<LinearLayout>(R.id.btnCloseDialog)
+        val ivCloseIcon = dialog.findViewById<ImageView>(R.id.ivCloseIcon)
+        val searchContainer = dialog.findViewById<LinearLayout>(R.id.searchContainer)
         val etSearchApp = dialog.findViewById<EditText>(R.id.etSearchApp)
         val progressApps = dialog.findViewById<ProgressBar>(R.id.progressApps)
         val listApps = dialog.findViewById<ListView>(R.id.listApps)
 
         val mainText = if (isDarkMode) Color.WHITE else Color.parseColor("#111111")
-        val subText = if (isDarkMode) Color.parseColor("#98989F") else Color.parseColor("#636366")
+        val subText = if (isDarkMode) Color.parseColor("#8E8E93") else Color.parseColor("#636366")
         val rowBg = if (isDarkMode) R.drawable.input_glass_dark else R.drawable.input_glass_light
 
         dialogRoot.setBackgroundResource(if (isDarkMode) R.drawable.dialog_bg_dark else R.drawable.dialog_bg_light)
         tvDialogTitle.setTextColor(mainText)
-        btnCloseDialog.setTextColor(mainText)
         btnCloseDialog.setBackgroundResource(if (isDarkMode) R.drawable.pill_dark else R.drawable.pill_light)
-        etSearchApp.setBackgroundResource(rowBg)
+        ivCloseIcon.setColorFilter(mainText)
+        searchContainer.setBackgroundResource(rowBg)
         etSearchApp.setTextColor(mainText)
 
         btnCloseDialog.setOnClickListener { dialog.dismiss() }
@@ -296,7 +320,7 @@ class MainActivity : Activity() {
                 val ivIcon = view.findViewById<ImageView>(R.id.ivAppIcon)
                 val tvName = view.findViewById<TextView>(R.id.tvAppName)
                 val tvPkg = view.findViewById<TextView>(R.id.tvAppPkg)
-                val tvCheck = view.findViewById<TextView>(R.id.tvAppCheck)
+                val ivCheck = view.findViewById<ImageView>(R.id.ivAppCheck)
 
                 val item = filteredApps[position]
                 itemRoot.setBackgroundResource(rowBg)
@@ -305,7 +329,7 @@ class MainActivity : Activity() {
                 tvName.setTextColor(mainText)
                 tvPkg.text = item.packageName
                 tvPkg.setTextColor(subText)
-                tvCheck.visibility = if (item.packageName == selectedPackage) View.VISIBLE else View.GONE
+                ivCheck.visibility = if (item.packageName == selectedPackage) View.VISIBLE else View.GONE
                 return view
             }
         }

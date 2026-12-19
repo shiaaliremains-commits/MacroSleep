@@ -9,8 +9,8 @@
 
     <ImageView
         android:id="@+id/ivAppIcon"
-        android:layout_width="42dp"
-        android:layout_height="42dp"
+        android:layout_width="40dp"
+        android:layout_height="40dp"
         android:layout_marginEnd="12dp" />
 
     <LinearLayout
@@ -23,7 +23,7 @@
             android:id="@+id/tvAppName"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:textSize="16sp"
+            android:textSize="15sp"
             android:fontFamily="sans-serif-medium"
             android:textStyle="bold"
             android:textColor="#FFFFFF" />
@@ -37,13 +37,10 @@
             android:layout_marginTop="2dp" />
     </LinearLayout>
 
-    <TextView
-        android:id="@+id/tvAppCheck"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:text="✓"
-        android:textSize="20sp"
-        android:textStyle="bold"
-        android:textColor="#0A84FF"
+    <ImageView
+        android:id="@+id/ivAppCheck"
+        android:layout_width="20dp"
+        android:layout_height="20dp"
+        android:src="@drawable/ic_check"
         android:visibility="gone" />
 </LinearLayout>

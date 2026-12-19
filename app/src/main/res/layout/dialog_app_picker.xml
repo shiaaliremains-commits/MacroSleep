@@ -25,30 +25,51 @@
             android:textStyle="bold"
             android:textColor="#FFFFFF" />
 
-        <TextView
+        <LinearLayout
             android:id="@+id/btnCloseDialog"
-            android:layout_width="34dp"
-            android:layout_height="34dp"
+            android:layout_width="32dp"
+            android:layout_height="32dp"
             android:gravity="center"
-            android:text="✕"
-            android:textSize="16sp"
-            android:textColor="#FFFFFF"
-            android:background="@drawable/pill_dark" />
+            android:background="@drawable/pill_dark">
+
+            <ImageView
+                android:id="@+id/ivCloseIcon"
+                android:layout_width="16dp"
+                android:layout_height="16dp"
+                android:src="@drawable/ic_close" />
+        </LinearLayout>
     </LinearLayout>
 
-    <EditText
-        android:id="@+id/etSearchApp"
+    <LinearLayout
+        android:id="@+id/searchContainer"
         android:layout_width="match_parent"
-        android:layout_height="46dp"
+        android:layout_height="44dp"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
         android:background="@drawable/input_glass_dark"
-        android:hint="🔍 ابحث عن تطبيق (مثل YouTube)..."
-        android:textColorHint="#8E8E93"
-        android:textColor="#FFFFFF"
-        android:textSize="15sp"
-        android:singleLine="true"
-        android:paddingStart="16dp"
-        android:paddingEnd="16dp"
-        android:layout_marginBottom="12dp" />
+        android:paddingStart="12dp"
+        android:paddingEnd="12dp"
+        android:layout_marginBottom="12dp">
+
+        <ImageView
+            android:id="@+id/ivSearchIcon"
+            android:layout_width="18dp"
+            android:layout_height="18dp"
+            android:src="@drawable/ic_search"
+            android:layout_marginEnd="8dp" />
+
+        <EditText
+            android:id="@+id/etSearchApp"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:background="@null"
+            android:hint="ابحث عن تطبيق..."
+            android:textColorHint="#8E8E93"
+            android:textColor="#FFFFFF"
+            android:textSize="15sp"
+            android:singleLine="true" />
+    </LinearLayout>
 
     <ProgressBar
         android:id="@+id/progressApps"

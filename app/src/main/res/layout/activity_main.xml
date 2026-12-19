@@ -21,11 +21,11 @@
             android:layout_height="wrap_content"
             android:orientation="horizontal"
             android:gravity="center_vertical"
-            android:layout_marginBottom="20dp">
+            android:layout_marginBottom="22dp">
 
             <ImageView
-                android:layout_width="46dp"
-                android:layout_height="46dp"
+                android:layout_width="44dp"
+                android:layout_height="44dp"
                 android:src="@mipmap/ic_launcher"
                 android:layout_marginEnd="12dp" />
 
@@ -40,7 +40,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="Macro Sleep"
-                    android:textSize="24sp"
+                    android:textSize="26sp"
                     android:fontFamily="sans-serif-medium"
                     android:textStyle="bold"
                     android:textColor="#FFFFFF" />
@@ -49,24 +49,24 @@
                     android:id="@+id/tvSubtitle"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="إغلاق ذكي للشاشة"
+                    android:text="المؤقت التلقائي لقفل الشاشة"
                     android:textSize="13sp"
                     android:textColor="#8E8E93" />
             </LinearLayout>
 
-            <TextView
+            <LinearLayout
                 android:id="@+id/btnThemeToggle"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="☀️  فاتح"
-                android:textSize="13sp"
-                android:fontFamily="sans-serif-medium"
-                android:textColor="#FFFFFF"
-                android:background="@drawable/pill_dark"
-                android:paddingStart="14dp"
-                android:paddingEnd="14dp"
-                android:paddingTop="8dp"
-                android:paddingBottom="8dp" />
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:gravity="center"
+                android:background="@drawable/pill_dark">
+
+                <ImageView
+                    android:id="@+id/ivThemeIcon"
+                    android:layout_width="20dp"
+                    android:layout_height="20dp"
+                    android:src="@drawable/ic_sun" />
+            </LinearLayout>
         </LinearLayout>
 
         <!-- بطاقة حالة الصلاحية -->
@@ -74,51 +74,85 @@
             android:id="@+id/cardPermission"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:gravity="center_vertical"
+            android:orientation="vertical"
             android:background="@drawable/card_glass_dark"
             android:padding="16dp"
             android:layout_marginBottom="16dp">
 
             <LinearLayout
-                android:layout_width="0dp"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:orientation="vertical">
+                android:orientation="horizontal"
+                android:gravity="center_vertical">
 
-                <TextView
-                    android:id="@+id/tvPermissionStatus"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="الصلاحية غير مفعلة ⚠️"
-                    android:textSize="15sp"
-                    android:fontFamily="sans-serif-medium"
-                    android:textStyle="bold"
-                    android:textColor="#FF9F0A" />
+                <ImageView
+                    android:id="@+id/ivPermissionIcon"
+                    android:layout_width="22dp"
+                    android:layout_height="22dp"
+                    android:src="@drawable/ic_shield_warn"
+                    android:layout_marginEnd="10dp" />
 
-                <TextView
-                    android:id="@+id/tvPermissionHint"
-                    android:layout_width="wrap_content"
+                <LinearLayout
+                    android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:text="اضغط هنا لتفعيل خدمة قفل الشاشة"
-                    android:textSize="12sp"
-                    android:textColor="#8E8E93"
-                    android:layout_marginTop="2dp" />
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:id="@+id/tvPermissionStatus"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="الصلاحية غير مفعلة"
+                        android:textSize="15sp"
+                        android:fontFamily="sans-serif-medium"
+                        android:textStyle="bold"
+                        android:textColor="#FF9F0A" />
+
+                    <TextView
+                        android:id="@+id/tvPermissionHint"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="اسمح بالإعدادات المقيدة أولاً ثم فعّل الخدمة"
+                        android:textSize="12sp"
+                        android:textColor="#8E8E93"
+                        android:layout_marginTop="2dp" />
+                </LinearLayout>
             </LinearLayout>
 
-            <TextView
-                android:id="@+id/tvPermissionBtn"
-                android:layout_width="wrap_content"
+            <LinearLayout
+                android:id="@+id/permissionActionsRow"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="تفعيل"
-                android:textSize="13sp"
-                android:fontFamily="sans-serif-medium"
-                android:textColor="#0A84FF"
-                android:background="@drawable/pill_dark"
-                android:paddingStart="14dp"
-                android:paddingEnd="14dp"
-                android:paddingTop="7dp"
-                android:paddingBottom="7dp" />
+                android:orientation="horizontal"
+                android:layout_marginTop="12dp">
+
+                <Button
+                    android:id="@+id/btnOpenAppInfo"
+                    android:layout_width="0dp"
+                    android:layout_height="40dp"
+                    android:layout_weight="1"
+                    android:text="1. معلومات التطبيق"
+                    android:textSize="13sp"
+                    android:textAllCaps="false"
+                    android:fontFamily="sans-serif-medium"
+                    android:textColor="#FFFFFF"
+                    android:background="@drawable/btn_ios_secondary_dark"
+                    android:stateListAnimator="@null"
+                    android:layout_marginEnd="8dp" />
+
+                <Button
+                    android:id="@+id/btnOpenAccessibility"
+                    android:layout_width="0dp"
+                    android:layout_height="40dp"
+                    android:layout_weight="1"
+                    android:text="2. تفعيل الصلاحية"
+                    android:textSize="13sp"
+                    android:textAllCaps="false"
+                    android:fontFamily="sans-serif-medium"
+                    android:textColor="#FFFFFF"
+                    android:background="@drawable/btn_ios_primary"
+                    android:stateListAnimator="@null" />
+            </LinearLayout>
         </LinearLayout>
 
         <!-- بطاقة اختيار التطبيق -->
@@ -149,8 +183,8 @@
 
                 <ImageView
                     android:id="@+id/ivSelectedAppIcon"
-                    android:layout_width="46dp"
-                    android:layout_height="46dp"
+                    android:layout_width="44dp"
+                    android:layout_height="44dp"
                     android:src="@mipmap/ic_launcher"
                     android:layout_marginEnd="14dp" />
 
@@ -174,29 +208,21 @@
                         android:id="@+id/tvSelectedPkg"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="اضغط اختيار لتحديد التطبيق"
+                        android:text="اضغط هنا لاختيار التطبيق"
                         android:textSize="12sp"
                         android:textColor="#8E8E93"
                         android:layout_marginTop="2dp" />
                 </LinearLayout>
 
-                <TextView
-                    android:id="@+id/btnSelectApp"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="تغيير"
-                    android:textSize="14sp"
-                    android:fontFamily="sans-serif-medium"
-                    android:textColor="#FFFFFF"
-                    android:background="@drawable/pill_blue_active"
-                    android:paddingStart="18dp"
-                    android:paddingEnd="18dp"
-                    android:paddingTop="9dp"
-                    android:paddingBottom="9dp" />
+                <ImageView
+                    android:id="@+id/ivChevronApp"
+                    android:layout_width="18dp"
+                    android:layout_height="18dp"
+                    android:src="@drawable/ic_chevron" />
             </LinearLayout>
         </LinearLayout>
 
-        <!-- بطاقة المؤقت -->
+        <!-- بطاقة المؤقت (Apple Segmented Control) -->
         <LinearLayout
             android:id="@+id/cardTimer"
             android:layout_width="match_parent"
@@ -210,77 +236,65 @@
                 android:id="@+id/tvLabelTimer"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="وقت الإغلاق التلقائي (بالدقائق)"
+                android:text="مؤقت الإغلاق"
                 android:textSize="13sp"
                 android:fontFamily="sans-serif-medium"
                 android:textColor="#8E8E93"
-                android:layout_marginBottom="14dp" />
+                android:layout_marginBottom="12dp" />
 
-            <!-- أزرار سريعة -->
             <LinearLayout
+                android:id="@+id/segmentContainer"
                 android:layout_width="match_parent"
-                android:layout_height="wrap_content"
+                android:layout_height="40dp"
                 android:orientation="horizontal"
+                android:background="@drawable/segment_container_dark"
+                android:padding="3dp"
                 android:layout_marginBottom="14dp">
 
                 <TextView
                     android:id="@+id/chip5"
                     android:layout_width="0dp"
-                    android:layout_height="wrap_content"
+                    android:layout_height="match_parent"
                     android:layout_weight="1"
                     android:gravity="center"
                     android:text="5 د"
-                    android:textSize="14sp"
+                    android:textSize="13sp"
                     android:fontFamily="sans-serif-medium"
-                    android:textColor="#FFFFFF"
-                    android:background="@drawable/pill_dark"
-                    android:paddingTop="10dp"
-                    android:paddingBottom="10dp"
-                    android:layout_marginEnd="6dp" />
+                    android:textColor="#FFFFFF" />
 
                 <TextView
                     android:id="@+id/chip10"
                     android:layout_width="0dp"
-                    android:layout_height="wrap_content"
+                    android:layout_height="match_parent"
                     android:layout_weight="1"
                     android:gravity="center"
                     android:text="10 د"
-                    android:textSize="14sp"
+                    android:textSize="13sp"
                     android:fontFamily="sans-serif-medium"
                     android:textColor="#FFFFFF"
-                    android:background="@drawable/pill_blue_active"
-                    android:paddingTop="10dp"
-                    android:paddingBottom="10dp"
-                    android:layout_marginEnd="6dp" />
+                    android:background="@drawable/segment_active_dark" />
 
                 <TextView
                     android:id="@+id/chip15"
                     android:layout_width="0dp"
-                    android:layout_height="wrap_content"
+                    android:layout_height="match_parent"
                     android:layout_weight="1"
                     android:gravity="center"
                     android:text="15 د"
-                    android:textSize="14sp"
+                    android:textSize="13sp"
                     android:fontFamily="sans-serif-medium"
-                    android:textColor="#FFFFFF"
-                    android:background="@drawable/pill_dark"
-                    android:paddingTop="10dp"
-                    android:paddingBottom="10dp"
-                    android:layout_marginEnd="6dp" />
+                    android:textColor="#FFFFFF" />
 
                 <TextView
                     android:id="@+id/chip30"
                     android:layout_width="0dp"
-                    android:layout_height="wrap_content"
+                    android:layout_height="match_parent"
                     android:layout_weight="1"
                     android:gravity="center"
                     android:text="30 د"
-                    android:textSize="14sp"
+                    android:textSize="13sp"
                     android:fontFamily="sans-serif-medium"
-                    android:textColor="#FFFFFF"
-                    android:background="@drawable/pill_dark"
-                    android:paddingTop="10dp"
-                    android:paddingBottom="10dp" />
+                    android:textColor="#FFFFFF" />
             </LinearLayout>
 
             <LinearLayout
@@ -292,15 +306,15 @@
                 <EditText
                     android:id="@+id/etMinutes"
                     android:layout_width="0dp"
-                    android:layout_height="48dp"
+                    android:layout_height="46dp"
                     android:layout_weight="1"
                     android:background="@drawable/input_glass_dark"
                     android:gravity="center"
-                    android:hint="أدخل عدد الدقائق"
+                    android:hint="المدة"
                     android:textColorHint="#8E8E93"
                     android:inputType="number"
                     android:text="10"
-                    android:textSize="18sp"
+                    android:textSize="17sp"
                     android:fontFamily="sans-serif-medium"
                     android:textColor="#FFFFFF"
                     android:paddingStart="16dp"
@@ -318,7 +332,7 @@
             </LinearLayout>
         </LinearLayout>
 
-        <!-- بطاقة التفعيل والحفظ -->
+        <!-- بطاقة التحكم والحفظ -->
         <LinearLayout
             android:id="@+id/cardControl"
             android:layout_width="match_parent"
@@ -354,7 +368,7 @@
                         android:id="@+id/tvMacroStatus"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="المؤقت يشتغل تلقائياً عند فتح التطبيق"
+                        android:text="يبدأ العد تلقائياً عند فتح التطبيق"
                         android:textSize="12sp"
                         android:textColor="#8E8E93"
                         android:layout_marginTop="2dp" />
@@ -373,9 +387,10 @@
             <Button
                 android:id="@+id/btnSave"
                 android:layout_width="match_parent"
-                android:layout_height="52dp"
+                android:layout_height="50dp"
                 android:text="حفظ الإعدادات"
                 android:textSize="16sp"
+                android:textAllCaps="false"
                 android:fontFamily="sans-serif-medium"
                 android:textStyle="bold"
                 android:textColor="#FFFFFF"

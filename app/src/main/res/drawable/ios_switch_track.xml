@@ -3,14 +3,14 @@
         <shape android:shape="rectangle">
             <solid android:color="#30D158" />
             <corners android:radius="100dp" />
-            <size android:width="54dp" android:height="32dp" />
+            <size android:width="52dp" android:height="31dp" />
         </shape>
     </item>
     <item>
         <shape android:shape="rectangle">
             <solid android:color="#55787880" />
             <corners android:radius="100dp" />
-            <size android:width="54dp" android:height="32dp" />
+            <size android:width="52dp" android:height="31dp" />
         </shape>
     </item>
 </selector>
